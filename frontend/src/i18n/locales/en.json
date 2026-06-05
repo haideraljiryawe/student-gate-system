@@ -1,0 +1,216 @@
+{
+  "app_name": "Student Gate System",
+  "app_subtitle": "University Forms Management Platform",
+
+  "nav": {
+    "new_request": "New Request",
+    "my_requests": "My Requests",
+    "pending_reviews": "Pending Reviews",
+    "records_queue": "Records Queue",
+    "course_guide": "Course Guide"
+  },
+
+  "login": {
+    "title": "Sign in to your account",
+    "email": "Email address",
+    "email_placeholder": "you@aum.local",
+    "password": "Password",
+    "password_placeholder": "••••••••",
+    "submit": "Sign in",
+    "loading": "Signing in…",
+    "error_invalid": "Invalid email or password.",
+    "error_generic": "Something went wrong. Please try again."
+  },
+
+  "topbar": {
+    "logout": "Sign out",
+    "language": "العربية"
+  },
+
+  "dashboard": {
+    "student_welcome": "Welcome, Student",
+    "student_empty": "You have no active requests. Click New Request to get started.",
+    "reviewer_welcome": "Welcome, Reviewer",
+    "reviewer_empty": "No forms are pending your review.",
+    "officer_welcome": "Welcome, Officer",
+    "officer_empty": "The records queue is empty."
+  },
+
+  "not_authorized": {
+    "title": "Access Denied",
+    "message": "You do not have permission to view this page.",
+    "back": "Go to my dashboard"
+  },
+
+  "status": {
+    "draft": "Draft",
+    "submitted": "Submitted",
+    "under_review": "Under Review",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "recorded": "Recorded"
+  },
+
+  "form_types": {
+    "add_drop": "Add / Drop",
+    "change_major": "Change of Major",
+    "incomplete_grade": "Incomplete Grade"
+  },
+
+  "forms": {
+    "select_type": "Select Form Type",
+    "select_type_hint": "Choose the form you want to submit",
+
+    "title_add_drop": "Add / Drop Request",
+    "title_change_major": "Change of Major",
+    "title_incomplete_grade": "Incomplete Grade Request",
+
+    "student_info": "Student Information",
+    "univ_id": "University ID",
+    "faculty": "Faculty",
+    "major": "Major",
+    "mobile": "Mobile",
+
+    "semester": "Semester",
+    "academic_year": "Academic Year",
+    "academic_year_placeholder": "2024-2025",
+    "is_visitor": "Visitor Student",
+
+    "current_credits": "Current Credits (before this change)",
+    "total_after": "Total Credits After Change",
+    "warning_credits": "Total is outside the allowed range for this semester. Dean approval may be required.",
+
+    "courses_to_drop": "Courses to Drop",
+    "courses_to_add": "Courses to Add",
+    "course_no": "Course No.",
+    "course_title": "Course Title",
+    "cr_hrs": "Cr. Hrs",
+    "section": "Section",
+    "add_row": "Add Row",
+    "remove": "Remove",
+    "no_rows": "No rows — use Add Row to add a course.",
+
+    "from_faculty": "Current Faculty",
+    "from_major": "Current Major",
+    "to_faculty": "Requested Faculty",
+    "to_major": "Requested Major",
+    "academic_info": "Academic Record (optional)",
+    "cumulative_avg": "Cumulative Average",
+    "high_school_avg": "High School Average",
+    "high_school_stream": "High School Stream",
+    "year_obtained": "Year Obtained",
+    "total_passed_credits": "Total Passed Credits",
+
+    "reason": "Reason for Request",
+    "reason_placeholder": "Describe the circumstances that prevented completing the course…",
+    "marks": "Marks Earned (optional)",
+    "midterm": "Midterm Score",
+    "participation": "Participation Score",
+    "project": "Project Score",
+    "makeup_exam": "Makeup Exam Date & Time (optional)",
+    "attachments": "Supporting Documents (optional)",
+    "attachments_hint": "Select one or more files",
+    "files_selected": "{{count}} file(s) selected",
+
+    "submit": "Submit Request",
+    "submitting": "Submitting…",
+    "cancel": "Cancel",
+    "back_to_select": "Back"
+  },
+
+  "requests": {
+    "title": "My Requests",
+    "no_requests": "You have not submitted any requests yet.",
+    "new_request": "New Request",
+    "col_id": "#",
+    "col_form": "Form",
+    "col_period": "Period",
+    "col_status": "Status",
+    "col_actions": "Actions",
+    "view": "View",
+    "loading": "Loading requests…",
+
+    "detail_title": "Request Details",
+    "back": "Back",
+    "submitted_fields": "Submitted Information",
+    "course_entries": "Course Entries",
+    "attachments": "Attachments",
+    "no_attachments": "No attachments.",
+    "approval_timeline": "Approval Timeline",
+    "no_approvals": "No approvals recorded yet.",
+    "col_approver": "Approver",
+    "col_decision": "Decision",
+    "col_comment": "Comment",
+    "col_date": "Date"
+  },
+
+  "review": {
+    "pending_title": "Pending Reviews",
+    "no_pending": "No requests are pending your review.",
+    "view": "Review",
+    "loading": "Loading…",
+
+    "detail_title": "Review Request",
+    "back": "Back to queue",
+    "decision_section": "Submit Your Decision",
+    "approve": "Approve",
+    "reject": "Reject",
+    "comment": "Comment (optional)",
+    "signature": "Signature",
+    "signature_placeholder": "Type your full name as signature",
+    "submit_decision": "Submit Decision",
+    "submitting": "Submitting…",
+    "already_decided": "This request has already received a decision."
+  },
+
+  "autocomplete": {
+    "placeholder_course_no": "Type course no. (e.g. CS101)",
+    "placeholder_course_title": "Type course title…",
+    "no_results": "No matching courses.",
+    "enter_manually": "Enter manually (not in catalog)",
+    "loading": "Searching…",
+    "hint_cr_hrs": "Credit hours not in catalog — please enter manually.",
+    "clear": "Clear selection"
+  },
+
+  "catalog": {
+    "title": "Course Guide",
+    "search_placeholder": "Search by course number or title…",
+    "filter_faculty": "Filter by faculty",
+    "filter_department": "Filter by department",
+    "clear_filters": "Clear filters",
+    "no_results": "No courses found.",
+    "total_results": "{{count}} course(s) found",
+    "col_course_no": "Course No.",
+    "col_title": "Title",
+    "col_cr_hrs": "Cr. Hrs",
+    "col_faculty": "Faculty",
+    "col_department": "Department",
+    "description": "Description",
+    "prerequisites": "Prerequisites",
+    "no_detail": "No additional details available.",
+    "page_of": "Page {{page}} of {{total}}",
+    "prev": "Previous",
+    "next": "Next",
+    "modal_title": "Pick from Course Catalog",
+    "pick_from_catalog": "Add from Catalog",
+    "from_catalog_badge": "Catalog"
+  },
+
+  "record": {
+    "queue_title": "Records Queue",
+    "no_queue": "No approved requests are awaiting recording.",
+    "view": "Record",
+    "loading": "Loading…",
+
+    "detail_title": "Record Approved Request",
+    "back": "Back to queue",
+    "record_section": "Record Entry",
+    "officer_name": "Officer Name",
+    "signature": "Signature",
+    "signature_placeholder": "Type your full name as signature",
+    "record_action": "Mark as Recorded",
+    "submitting": "Recording…",
+    "already_recorded": "This request has already been recorded."
+  }
+}

@@ -1,0 +1,216 @@
+{
+  "app_name": "بوابة الطالب",
+  "app_subtitle": "منصة إدارة نماذج الجامعة",
+
+  "nav": {
+    "new_request": "طلب جديد",
+    "my_requests": "طلباتي",
+    "pending_reviews": "المراجعات المعلّقة",
+    "records_queue": "قائمة انتظار السجلات",
+    "course_guide": "دليل المقررات"
+  },
+
+  "login": {
+    "title": "تسجيل الدخول إلى حسابك",
+    "email": "البريد الإلكتروني",
+    "email_placeholder": "you@aum.local",
+    "password": "كلمة المرور",
+    "password_placeholder": "••••••••",
+    "submit": "تسجيل الدخول",
+    "loading": "جارٍ تسجيل الدخول…",
+    "error_invalid": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+    "error_generic": "حدث خطأ ما. يرجى المحاولة مجدداً."
+  },
+
+  "topbar": {
+    "logout": "تسجيل الخروج",
+    "language": "English"
+  },
+
+  "dashboard": {
+    "student_welcome": "مرحباً، أيها الطالب",
+    "student_empty": "ليس لديك طلبات نشطة. اضغط على «طلب جديد» للبدء.",
+    "reviewer_welcome": "مرحباً، أيها المراجع",
+    "reviewer_empty": "لا توجد نماذج تنتظر مراجعتك.",
+    "officer_welcome": "مرحباً، أيها الموظف",
+    "officer_empty": "قائمة انتظار السجلات فارغة."
+  },
+
+  "not_authorized": {
+    "title": "الوصول مرفوض",
+    "message": "ليس لديك صلاحية لعرض هذه الصفحة.",
+    "back": "العودة إلى لوحتي"
+  },
+
+  "status": {
+    "draft": "مسوّدة",
+    "submitted": "مُقدَّم",
+    "under_review": "قيد المراجعة",
+    "approved": "مقبول",
+    "rejected": "مرفوض",
+    "recorded": "مُسجَّل"
+  },
+
+  "form_types": {
+    "add_drop": "إضافة / حذف",
+    "change_major": "تغيير التخصص",
+    "incomplete_grade": "درجة ناقصة"
+  },
+
+  "forms": {
+    "select_type": "اختر نوع النموذج",
+    "select_type_hint": "اختر النموذج الذي تريد تقديمه",
+
+    "title_add_drop": "نموذج إضافة / حذف المقررات",
+    "title_change_major": "نموذج تغيير التخصص",
+    "title_incomplete_grade": "نموذج طلب درجة ناقصة",
+
+    "student_info": "بيانات الطالب",
+    "univ_id": "الرقم الجامعي",
+    "faculty": "الكلية",
+    "major": "التخصص",
+    "mobile": "الجوال",
+
+    "semester": "الفصل الدراسي",
+    "academic_year": "العام الأكاديمي",
+    "academic_year_placeholder": "2024-2025",
+    "is_visitor": "طالب زائر",
+
+    "current_credits": "الساعات المعتمدة الحالية (قبل التغيير)",
+    "total_after": "إجمالي الساعات بعد التغيير",
+    "warning_credits": "الإجمالي خارج النطاق المسموح به لهذا الفصل. قد يلزم موافقة العميد.",
+
+    "courses_to_drop": "المقررات المراد حذفها",
+    "courses_to_add": "المقررات المراد إضافتها",
+    "course_no": "رقم المقرر",
+    "course_title": "اسم المقرر",
+    "cr_hrs": "الساعات",
+    "section": "الشعبة",
+    "add_row": "إضافة سطر",
+    "remove": "حذف",
+    "no_rows": "لا توجد صفوف — استخدم «إضافة سطر» لإضافة مقرر.",
+
+    "from_faculty": "الكلية الحالية",
+    "from_major": "التخصص الحالي",
+    "to_faculty": "الكلية المطلوبة",
+    "to_major": "التخصص المطلوب",
+    "academic_info": "السجل الأكاديمي (اختياري)",
+    "cumulative_avg": "المعدل التراكمي",
+    "high_school_avg": "معدل الثانوية",
+    "high_school_stream": "فرع الثانوية",
+    "year_obtained": "سنة الحصول عليها",
+    "total_passed_credits": "إجمالي الساعات الناجحة",
+
+    "reason": "سبب الطلب",
+    "reason_placeholder": "اشرح الظروف التي حالت دون إتمام المقرر…",
+    "marks": "الدرجات المحصّلة (اختياري)",
+    "midterm": "درجة منتصف الفصل",
+    "participation": "درجة المشاركة",
+    "project": "درجة المشروع",
+    "makeup_exam": "تاريخ ووقت الاختبار التعويضي (اختياري)",
+    "attachments": "المستندات الداعمة (اختياري)",
+    "attachments_hint": "اختر ملفاً أو أكثر",
+    "files_selected": "{{count}} ملف(ات) مختار(ة)",
+
+    "submit": "تقديم الطلب",
+    "submitting": "جارٍ التقديم…",
+    "cancel": "إلغاء",
+    "back_to_select": "رجوع"
+  },
+
+  "requests": {
+    "title": "طلباتي",
+    "no_requests": "لم تقدّم أي طلبات حتى الآن.",
+    "new_request": "طلب جديد",
+    "col_id": "#",
+    "col_form": "النموذج",
+    "col_period": "الفترة",
+    "col_status": "الحالة",
+    "col_actions": "الإجراءات",
+    "view": "عرض",
+    "loading": "جارٍ تحميل الطلبات…",
+
+    "detail_title": "تفاصيل الطلب",
+    "back": "رجوع",
+    "submitted_fields": "البيانات المُقدَّمة",
+    "course_entries": "المقررات",
+    "attachments": "المرفقات",
+    "no_attachments": "لا توجد مرفقات.",
+    "approval_timeline": "سجل الموافقات",
+    "no_approvals": "لا توجد موافقات مسجّلة حتى الآن.",
+    "col_approver": "المُعتمِد",
+    "col_decision": "القرار",
+    "col_comment": "التعليق",
+    "col_date": "التاريخ"
+  },
+
+  "review": {
+    "pending_title": "المراجعات المعلّقة",
+    "no_pending": "لا توجد طلبات تنتظر مراجعتك.",
+    "view": "مراجعة",
+    "loading": "جارٍ التحميل…",
+
+    "detail_title": "مراجعة الطلب",
+    "back": "العودة إلى القائمة",
+    "decision_section": "تقديم قرارك",
+    "approve": "قبول",
+    "reject": "رفض",
+    "comment": "تعليق (اختياري)",
+    "signature": "التوقيع",
+    "signature_placeholder": "اكتب اسمك الكامل كتوقيع",
+    "submit_decision": "إرسال القرار",
+    "submitting": "جارٍ الإرسال…",
+    "already_decided": "تم اتخاذ قرار بشأن هذا الطلب من قبل."
+  },
+
+  "autocomplete": {
+    "placeholder_course_no": "اكتب رقم المقرر (مثال: CS101)",
+    "placeholder_course_title": "اكتب اسم المقرر…",
+    "no_results": "لا توجد مقررات مطابقة.",
+    "enter_manually": "أدخل يدوياً (غير موجود في الدليل)",
+    "loading": "جارٍ البحث…",
+    "hint_cr_hrs": "الساعات غير موجودة في الدليل — يرجى الإدخال يدوياً.",
+    "clear": "مسح الاختيار"
+  },
+
+  "catalog": {
+    "title": "دليل المقررات",
+    "search_placeholder": "ابحث برقم المقرر أو الاسم…",
+    "filter_faculty": "تصفية بالكلية",
+    "filter_department": "تصفية بالقسم",
+    "clear_filters": "مسح التصفية",
+    "no_results": "لم يُعثر على مقررات.",
+    "total_results": "{{count}} مقرر(ات) وُجد",
+    "col_course_no": "رقم المقرر",
+    "col_title": "الاسم",
+    "col_cr_hrs": "الساعات",
+    "col_faculty": "الكلية",
+    "col_department": "القسم",
+    "description": "الوصف",
+    "prerequisites": "المتطلبات السابقة",
+    "no_detail": "لا توجد تفاصيل إضافية.",
+    "page_of": "صفحة {{page}} من {{total}}",
+    "prev": "السابق",
+    "next": "التالي",
+    "modal_title": "اختر من دليل المقررات",
+    "pick_from_catalog": "إضافة من الدليل",
+    "from_catalog_badge": "دليل"
+  },
+
+  "record": {
+    "queue_title": "قائمة انتظار السجلات",
+    "no_queue": "لا توجد طلبات مقبولة تنتظر التسجيل.",
+    "view": "تسجيل",
+    "loading": "جارٍ التحميل…",
+
+    "detail_title": "تسجيل الطلب المقبول",
+    "back": "العودة إلى القائمة",
+    "record_section": "إدخال السجل",
+    "officer_name": "اسم الموظف",
+    "signature": "التوقيع",
+    "signature_placeholder": "اكتب اسمك الكامل كتوقيع",
+    "record_action": "تسجيل الطلب",
+    "submitting": "جارٍ التسجيل…",
+    "already_recorded": "تم تسجيل هذا الطلب من قبل."
+  }
+}
