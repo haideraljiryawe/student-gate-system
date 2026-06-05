@@ -9,12 +9,10 @@ export type RequestStatus =
   | 'recorded'
 
 export type FormType = 'add_drop' | 'change_major' | 'incomplete_grade'
-
 export type Semester = 'fall' | 'spring' | 'summer'
-
 export type CourseAction = 'add' | 'drop'
-
 export type ApprovalDecision = 'pending' | 'approved' | 'rejected'
+export type Faculty = 'IT' | 'Engineering'
 
 // ── Shared ────────────────────────────────────────────────────────────────────
 
@@ -56,6 +54,7 @@ export interface AddDropRequestCreate {
   academic_year: string
   is_visitor?: boolean
   current_credits: number
+  student_signature: string
   course_entries: CourseEntryIn[]
   attachments?: AttachmentIn[]
 }
@@ -64,16 +63,11 @@ export interface ChangeMajorRequestCreate {
   form_type: 'change_major'
   semester: Semester
   academic_year: string
-  from_faculty: string
+  from_faculty: Faculty
   from_major: string
-  to_faculty: string
+  to_faculty: Faculty
   to_major: string
-  /** Numeric value or numeric string, e.g. "3.50" */
-  cumulative_avg?: number | string | null
-  high_school_avg?: number | string | null
-  high_school_stream?: string | null
-  year_obtained?: number | null
-  total_passed_credits?: number | null
+  student_signature: string
   attachments?: AttachmentIn[]
 }
 
@@ -85,10 +79,8 @@ export interface IncompleteGradeRequestCreate {
   course_title: string
   section?: string | null
   reason: string
-  midterm?: number | string | null
-  participation?: number | string | null
-  project?: number | string | null
-  makeup_exam_datetime?: string | null
+  student_signature: string
+  submitted_at?: string | null
   attachments?: AttachmentIn[]
 }
 
@@ -116,6 +108,9 @@ export interface RequestSummaryOut {
 export interface ApprovalOut {
   approver_role: string
   approver_name: string
+  sequence_order: number
+  step_key: string | null
+  faculty: string | null
   decision: ApprovalDecision
   comment: string | null
   signature: string | null
@@ -129,8 +124,8 @@ export interface RequestDetailOut {
   academic_year: string
   status: RequestStatus
   student_id: number
-  /** All form-specific fields (open object). */
   details: Record<string, unknown>
+  recording: Record<string, unknown>
   course_entries: CourseEntryOut[]
   attachments: AttachmentOut[]
   approvals: ApprovalOut[]
@@ -142,10 +137,28 @@ export interface DecisionIn {
   decision: 'approved' | 'rejected'
   comment?: string | null
   signature: string
+  makeup_exam_datetime?: string | null
 }
 
-export interface RecordIn {
-  officer_name: string
+export interface InstructorMarksIn {
+  midterm: number | string
+  participation: number | string
+  project: number | string
+}
+
+export interface RecordEnterIn {
+  entered_by_name: string
   signature: string
-  recorded_at?: string | null
+  entered_at?: string | null
+  cumulative_avg?: number | string | null
+  high_school_avg?: number | string | null
+  high_school_stream?: string | null
+  year_obtained?: number | null
+  total_passed_credits?: number | null
+}
+
+export interface RecordConfirmIn {
+  confirmed_by_name: string
+  signature: string
+  confirmed_at?: string | null
 }

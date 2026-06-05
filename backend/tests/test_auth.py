@@ -9,8 +9,8 @@ from app.models.enums import UserRole
 from app.models.user import User
 
 
-@app.get("/test/reviewer-only", include_in_schema=False)
-def reviewer_only(_: Annotated[User, Depends(require_role(UserRole.REVIEWER))]) -> dict[str, bool]:
+@app.get("/test/advisor-only", include_in_schema=False)
+def advisor_only(_: Annotated[User, Depends(require_role(UserRole.ADVISOR))]) -> dict[str, bool]:
     return {"ok": True}
 
 
@@ -57,7 +57,7 @@ def test_users_me_with_valid_token_returns_profile(client: TestClient) -> None:
     assert body["role"] == "student"
     assert body["student"] == {
         "univ_id": "20210001",
-        "faculty": "Engineering",
+        "faculty": "IT",
         "major": "Software Engineering",
         "mobile": "0790000000",
     }
@@ -65,15 +65,15 @@ def test_users_me_with_valid_token_returns_profile(client: TestClient) -> None:
 
 def test_require_role_rejects_wrong_role_and_allows_correct_role(client: TestClient) -> None:
     student_token = login(client, "student@aum.local", "Pass123!")
-    reviewer_token = login(client, "reviewer@aum.local", "Pass123!")
+    advisor_token = login(client, "advisor@aum.local", "Pass123!")
 
     rejected = client.get(
-        "/test/reviewer-only",
+        "/test/advisor-only",
         headers={"Authorization": f"Bearer {student_token}"},
     )
     allowed = client.get(
-        "/test/reviewer-only",
-        headers={"Authorization": f"Bearer {reviewer_token}"},
+        "/test/advisor-only",
+        headers={"Authorization": f"Bearer {advisor_token}"},
     )
 
     assert rejected.status_code == 403

@@ -8,11 +8,15 @@ import React, {
 } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiClient, setAuthToken, setUnauthorizedCallback } from '../lib/apiClient'
-import type { UserProfile } from '../types/user'
+import type { Role, UserProfile } from '../types/user'
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const SESSION_KEY = 'sgs_token'
+
+function dashboardPath(role: Role) {
+  return `/${role}`
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -100,7 +104,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data: profile } = await apiClient.get<UserProfile>('/users/me')
       setUser(profile)
 
-      navigate(`/${profile.role}`, { replace: true })
+      navigate(dashboardPath(profile.role), { replace: true })
     },
     [navigate],
   )

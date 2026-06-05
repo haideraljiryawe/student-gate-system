@@ -14,7 +14,9 @@ router = APIRouter(prefix="/courses", tags=["courses"])
 
 
 def course_filters(query: CourseQuery) -> list:
-    filters = [Course.is_active.is_(True)]
+    filters = []
+    if not query.include_inactive:
+        filters.append(Course.is_active.is_(True))
     if query.q:
         pattern = f"%{query.q}%"
         filters.append(or_(Course.course_no.ilike(pattern), Course.title.ilike(pattern)))
@@ -32,11 +34,19 @@ def list_courses(
     q: Annotated[str | None, Query()] = None,
     faculty: Annotated[str | None, Query()] = None,
     department: Annotated[str | None, Query()] = None,
+    include_inactive: Annotated[bool, Query()] = False,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> CourseListOut:
     del current_user
-    query = CourseQuery(q=q, faculty=faculty, department=department, page=page, page_size=page_size)
+    query = CourseQuery(
+        q=q,
+        faculty=faculty,
+        department=department,
+        include_inactive=include_inactive,
+        page=page,
+        page_size=page_size,
+    )
     filters = course_filters(query)
     total = db.scalar(select(func.count(Course.id)).where(*filters)) or 0
     items = db.scalars(

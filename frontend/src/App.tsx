@@ -14,31 +14,38 @@ import IncompleteGradeForm from './pages/student/IncompleteGradeForm'
 import MyRequestsPage from './pages/student/MyRequestsPage'
 import RequestDetailPage from './pages/student/RequestDetailPage'
 
-// Reviewer pages
-import ReviewerDashboard from './pages/ReviewerDashboard'
-import ReviewDetailPage from './pages/reviewer/ReviewDetailPage'
+// Advisor pages
+import AdvisorDashboard from './pages/advisor/AdvisorDashboard'
+import AdvisorReviewPage from './pages/advisor/AdvisorReviewPage'
 
-// Officer pages
-import OfficerDashboard from './pages/OfficerDashboard'
-import RecordDetailPage from './pages/officer/RecordDetailPage'
+// Instructor pages
+import InstructorDashboard from './pages/instructor/InstructorDashboard'
+import MarkEntryPage from './pages/instructor/MarkEntryPage'
+
+// Dean pages
+import DeanDashboard from './pages/dean/DeanDashboard'
+import DeanReviewPage from './pages/dean/DeanReviewPage'
+
+// Registrar pages
+import RegistrarDashboard from './pages/registrar/RegistrarDashboard'
+import RegistrarRecordDetailPage from './pages/registrar/RecordDetailPage'
 
 // Shared pages (all roles)
 import CourseGuidePage from './pages/CourseGuidePage'
+import type { Role } from './types/user'
 
-/** Redirects authenticated users to their role's dashboard. */
+function dashboardPath(role: Role) {
+  return `/${role}`
+}
+
 function RootRedirect() {
   const { user } = useAuth()
-  // ProtectedRoute guarantees user is non-null when this renders
-  return <Navigate to={`/${user!.role}`} replace />
+  return <Navigate to={dashboardPath(user!.role)} replace />
 }
 
 function App() {
   return (
     <BrowserRouter>
-      {/*
-       * AuthProvider must be inside BrowserRouter so it can call useNavigate().
-       * All auth-aware components (LoginPage, dashboards) are descendants.
-       */}
       <AuthProvider>
         <Routes>
           {/* ── Public ──────────────────────────────────────────────────── */}
@@ -55,99 +62,30 @@ function App() {
             {/* / → role dashboard */}
             <Route path="/" element={<RootRedirect />} />
 
-            {/* ── Student area ─────────────────────────────────────────── */}
-            <Route
-              path="/student"
-              element={
-                <RoleRoute roles={['student']}>
-                  <StudentDashboard />
-                </RoleRoute>
-              }
-            />
-            <Route
-              path="/student/new"
-              element={
-                <RoleRoute roles={['student']}>
-                  <NewRequestPage />
-                </RoleRoute>
-              }
-            />
-            <Route
-              path="/student/new/add-drop"
-              element={
-                <RoleRoute roles={['student']}>
-                  <AddDropForm />
-                </RoleRoute>
-              }
-            />
-            <Route
-              path="/student/new/change-major"
-              element={
-                <RoleRoute roles={['student']}>
-                  <ChangeMajorForm />
-                </RoleRoute>
-              }
-            />
-            <Route
-              path="/student/new/incomplete-grade"
-              element={
-                <RoleRoute roles={['student']}>
-                  <IncompleteGradeForm />
-                </RoleRoute>
-              }
-            />
-            <Route
-              path="/student/requests"
-              element={
-                <RoleRoute roles={['student']}>
-                  <MyRequestsPage />
-                </RoleRoute>
-              }
-            />
-            <Route
-              path="/student/requests/:id"
-              element={
-                <RoleRoute roles={['student']}>
-                  <RequestDetailPage />
-                </RoleRoute>
-              }
-            />
+            {/* ── Student ──────────────────────────────────────────────── */}
+            <Route path="/student" element={<RoleRoute roles={['student']}><StudentDashboard /></RoleRoute>} />
+            <Route path="/student/new" element={<RoleRoute roles={['student']}><NewRequestPage /></RoleRoute>} />
+            <Route path="/student/new/add-drop" element={<RoleRoute roles={['student']}><AddDropForm /></RoleRoute>} />
+            <Route path="/student/new/change-major" element={<RoleRoute roles={['student']}><ChangeMajorForm /></RoleRoute>} />
+            <Route path="/student/new/incomplete-grade" element={<RoleRoute roles={['student']}><IncompleteGradeForm /></RoleRoute>} />
+            <Route path="/student/requests" element={<RoleRoute roles={['student']}><MyRequestsPage /></RoleRoute>} />
+            <Route path="/student/requests/:id" element={<RoleRoute roles={['student']}><RequestDetailPage /></RoleRoute>} />
 
-            {/* ── Reviewer area ─────────────────────────────────────────── */}
-            <Route
-              path="/reviewer"
-              element={
-                <RoleRoute roles={['reviewer']}>
-                  <ReviewerDashboard />
-                </RoleRoute>
-              }
-            />
-            <Route
-              path="/reviewer/:id"
-              element={
-                <RoleRoute roles={['reviewer']}>
-                  <ReviewDetailPage />
-                </RoleRoute>
-              }
-            />
+            {/* ── Advisor ──────────────────────────────────────────────── */}
+            <Route path="/advisor" element={<RoleRoute roles={['advisor']}><AdvisorDashboard /></RoleRoute>} />
+            <Route path="/advisor/:id" element={<RoleRoute roles={['advisor']}><AdvisorReviewPage /></RoleRoute>} />
 
-            {/* ── Officer area ──────────────────────────────────────────── */}
-            <Route
-              path="/officer"
-              element={
-                <RoleRoute roles={['officer']}>
-                  <OfficerDashboard />
-                </RoleRoute>
-              }
-            />
-            <Route
-              path="/officer/:id"
-              element={
-                <RoleRoute roles={['officer']}>
-                  <RecordDetailPage />
-                </RoleRoute>
-              }
-            />
+            {/* ── Instructor ───────────────────────────────────────────── */}
+            <Route path="/instructor" element={<RoleRoute roles={['instructor']}><InstructorDashboard /></RoleRoute>} />
+            <Route path="/instructor/:id" element={<RoleRoute roles={['instructor']}><MarkEntryPage /></RoleRoute>} />
+
+            {/* ── Dean ─────────────────────────────────────────────────── */}
+            <Route path="/dean" element={<RoleRoute roles={['dean']}><DeanDashboard /></RoleRoute>} />
+            <Route path="/dean/:id" element={<RoleRoute roles={['dean']}><DeanReviewPage /></RoleRoute>} />
+
+            {/* ── Registrar ────────────────────────────────────────────── */}
+            <Route path="/registrar" element={<RoleRoute roles={['registrar']}><RegistrarDashboard /></RoleRoute>} />
+            <Route path="/registrar/:id" element={<RoleRoute roles={['registrar']}><RegistrarRecordDetailPage /></RoleRoute>} />
 
             {/* ── Shared — all authenticated roles ──────────────────────── */}
             <Route path="/courses" element={<CourseGuidePage />} />

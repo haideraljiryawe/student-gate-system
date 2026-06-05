@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../context/AuthContext'
+import NotificationBell from './NotificationBell'
 import i18n from '../i18n'
 
 function toggleLanguage() {
@@ -14,7 +15,7 @@ export default function TopBar() {
   const { user, logout } = useAuth()
 
   return (
-    <header className="h-14 flex-shrink-0 bg-indigo-700 text-white flex items-center px-4 gap-4 shadow-md z-10">
+    <header className="h-14 flex-shrink-0 bg-indigo-700 text-white flex items-center px-4 gap-3 shadow-md z-10">
       {/* Brand */}
       <span className="font-bold text-sm tracking-tight select-none flex-1">
         {t('app_name')}
@@ -37,6 +38,9 @@ export default function TopBar() {
       >
         {t('topbar.language')}
       </button>
+
+      {/* Notification bell — only when authenticated */}
+      {user && <NotificationBell />}
 
       {/* Logout */}
       <button

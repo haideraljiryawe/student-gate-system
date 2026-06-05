@@ -24,10 +24,7 @@ export default function IncompleteGradeForm() {
   const [catalogSelected, setCatalogSelected] = useState(false)
   const [section, setSection] = useState('')
   const [reason, setReason] = useState('')
-  const [midterm, setMidterm] = useState('')
-  const [participation, setParticipation] = useState('')
-  const [project, setProject] = useState('')
-  const [makeupDatetime, setMakeupDatetime] = useState('')
+  const [studentSignature, setStudentSignature] = useState('')
   const [attachments, setAttachments] = useState<AttachmentIn[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -55,8 +52,6 @@ export default function IncompleteGradeForm() {
 
   function handleFiles(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? [])
-    // NOTE: no upload endpoint exists yet — we send file metadata only.
-    // The `path` field is set to the filename as a placeholder.
     setAttachments(
       files.map((f) => ({
         filename: f.name,
@@ -73,6 +68,7 @@ export default function IncompleteGradeForm() {
     if (!courseNo.trim()) errs.course_no = 'Course number is required'
     if (!courseTitle.trim()) errs.course_title = 'Course title is required'
     if (!reason.trim()) errs.reason = 'Reason is required'
+    if (!studentSignature.trim()) errs.student_signature = "Student's signature is required"
     setFieldErrors(errs)
     return Object.keys(errs).length === 0
   }
@@ -91,10 +87,7 @@ export default function IncompleteGradeForm() {
         course_title: courseTitle.trim(),
         section: section.trim() || null,
         reason: reason.trim(),
-        midterm: midterm.trim() || null,
-        participation: participation.trim() || null,
-        project: project.trim() || null,
-        makeup_exam_datetime: makeupDatetime || null,
+        student_signature: studentSignature.trim(),
         attachments: attachments.length > 0 ? attachments : undefined,
       })
       navigate(`/student/requests/${result.id}`)
@@ -155,9 +148,8 @@ export default function IncompleteGradeForm() {
             {t('forms.course_no')} / {t('forms.course_title')}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {/* course_no — autocomplete */}
             <div>
-              <label className={lbl} htmlFor="cno">{t('forms.course_no')}</label>
+              <label className={lbl}>{t('forms.course_no')}</label>
               <CourseAutocomplete
                 value={courseNo}
                 onChange={(v) => { setCourseNo(v); setCatalogSelected(false) }}
@@ -170,10 +162,8 @@ export default function IncompleteGradeForm() {
               />
               {fe('course_no')}
             </div>
-
-            {/* course_title — locked when catalog selected, otherwise autocomplete */}
             <div className="sm:col-span-2">
-              <label className={lbl} htmlFor="ct">{t('forms.course_title')}</label>
+              <label className={lbl}>{t('forms.course_title')}</label>
               <CourseAutocomplete
                 value={courseTitle}
                 onChange={(v) => { setCourseTitle(v); setCatalogSelected(false) }}
@@ -186,8 +176,6 @@ export default function IncompleteGradeForm() {
               />
               {fe('course_title')}
             </div>
-
-            {/* section — always freely editable */}
             <div>
               <label className={lbl} htmlFor="sec">{t('forms.section')}</label>
               <input id="sec" className={inp} value={section}
@@ -199,70 +187,55 @@ export default function IncompleteGradeForm() {
         {/* Reason */}
         <section>
           <h2 className="text-sm font-semibold text-gray-700 mb-4 pb-1 border-b border-gray-100">
-            {t('forms.reason')}
+            {t('forms.reason_for_request')}
           </h2>
           <div>
-            <label className={lbl} htmlFor="reason">{t('forms.reason')}</label>
-            <textarea
-              id="reason"
-              rows={4}
+            <label className={lbl} htmlFor="reason">{t('forms.reason_incomplete')}</label>
+            <textarea id="reason" rows={4}
               className={`${inp} resize-y ${fieldErrors.reason ? 'border-red-400' : ''}`}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder={t('forms.reason_placeholder')}
-              disabled={submitting}
-            />
+              value={reason} onChange={(e) => setReason(e.target.value)}
+              placeholder={t('forms.reason_placeholder')} disabled={submitting} />
             {fe('reason')}
           </div>
         </section>
 
-        {/* Marks */}
+        {/* Attachments */}
         <section>
           <h2 className="text-sm font-semibold text-gray-700 mb-4 pb-1 border-b border-gray-100">
-            {t('forms.marks')}
+            {t('forms.attachments')}
           </h2>
-          <div className="grid grid-cols-3 gap-4">
-            <div>
-              <label className={lbl} htmlFor="mid">{t('forms.midterm')}</label>
-              <input id="mid" type="number" step="0.01" min="0" className={inp}
-                value={midterm} onChange={(e) => setMidterm(e.target.value)} placeholder="25" disabled={submitting} />
-            </div>
-            <div>
-              <label className={lbl} htmlFor="par">{t('forms.participation')}</label>
-              <input id="par" type="number" step="0.01" min="0" className={inp}
-                value={participation} onChange={(e) => setParticipation(e.target.value)} placeholder="10" disabled={submitting} />
-            </div>
-            <div>
-              <label className={lbl} htmlFor="proj">{t('forms.project')}</label>
-              <input id="proj" type="number" step="0.01" min="0" className={inp}
-                value={project} onChange={(e) => setProject(e.target.value)} placeholder="15" disabled={submitting} />
-            </div>
+          <div>
+            <p className="text-xs text-gray-400 mb-2">{t('forms.attachments_hint')}</p>
+            <input type="file" multiple
+              className="text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0
+                file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold
+                file:text-indigo-700 hover:file:bg-indigo-100 disabled:opacity-50"
+              onChange={handleFiles} disabled={submitting} />
+            {attachments.length > 0 && (
+              <p className="mt-1 text-xs text-gray-500">
+                {t('forms.files_selected', { count: attachments.length })}
+              </p>
+            )}
           </div>
         </section>
 
-        {/* Makeup exam + attachments */}
+        {/* Student's Signature */}
         <section>
           <h2 className="text-sm font-semibold text-gray-700 mb-4 pb-1 border-b border-gray-100">
-            {t('forms.makeup_exam')}
+            {t('forms.student_signature')}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className={lbl} htmlFor="mud">{t('forms.makeup_exam')}</label>
-              <input id="mud" type="datetime-local" className={inp}
-                value={makeupDatetime} onChange={(e) => setMakeupDatetime(e.target.value)} disabled={submitting} />
+              <label className={lbl} htmlFor="sig">{t('forms.student_signature')}</label>
+              <input id="sig"
+                className={`${inp} ${fieldErrors.student_signature ? 'border-red-400' : ''}`}
+                value={studentSignature} onChange={(e) => setStudentSignature(e.target.value)}
+                placeholder={t('forms.signature_placeholder')} disabled={submitting} />
+              {fe('student_signature')}
             </div>
             <div>
-              <label className={lbl}>{t('forms.attachments')}</label>
-              <p className="text-xs text-gray-400 mb-1">{t('forms.attachments_hint')}</p>
-              <input type="file" multiple className="text-sm text-gray-600 file:mr-3 file:rounded-lg
-                file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold
-                file:text-indigo-700 hover:file:bg-indigo-100 disabled:opacity-50"
-                onChange={handleFiles} disabled={submitting} />
-              {attachments.length > 0 && (
-                <p className="mt-1 text-xs text-gray-500">
-                  {t('forms.files_selected', { count: attachments.length })}
-                </p>
-              )}
+              <label className={lbl}>{t('forms.date')}</label>
+              <p className="mt-1 text-sm text-gray-700 font-medium">{new Date().toLocaleDateString()}</p>
             </div>
           </div>
         </section>

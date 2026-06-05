@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from app.models.audit_log import AuditLog
     from app.models.change_major import ChangeMajorDetail
     from app.models.incomplete_grade import IncompleteGradeDetail
+    from app.models.notification import Notification
     from app.models.student import Student
 
 
@@ -51,6 +52,12 @@ class FormRequest(Base):
         onupdate=func.now(),
         nullable=False,
     )
+    entered_by_name: Mapped[str | None] = mapped_column(String(255))
+    entered_signature: Mapped[str | None] = mapped_column(String(255))
+    entered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    confirmed_by_name: Mapped[str | None] = mapped_column(String(255))
+    confirmed_signature: Mapped[str | None] = mapped_column(String(255))
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     student: Mapped["Student"] = relationship(back_populates="form_requests")
     add_drop_detail: Mapped[Optional["AddDropDetail"]] = relationship(
@@ -88,5 +95,10 @@ class FormRequest(Base):
     )
     audit_logs: Mapped[list["AuditLog"]] = relationship(
         back_populates="request",
+        passive_deletes=True,
+    )
+    notifications: Mapped[list["Notification"]] = relationship(
+        back_populates="request",
+        cascade="all, delete-orphan",
         passive_deletes=True,
     )

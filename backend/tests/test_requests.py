@@ -1,12 +1,45 @@
-from datetime import UTC, datetime
-
 from fastapi.testclient import TestClient
+import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.course import Course
 from app.models.enums import FormType, RequestStatus, Semester
 from app.models.form_request import FormRequest
 from app.models.user import User
+
+
+@pytest.fixture(autouse=True)
+def seed_request_courses(db_session: Session) -> None:
+    db_session.add_all(
+        [
+            Course(
+                course_no="140101",
+                title="Software Design",
+                cr_hrs=3,
+                faculty="Engineering",
+                department="Software Engineering",
+                is_active=True,
+            ),
+            Course(
+                course_no="440101",
+                title="Capstone",
+                cr_hrs=3,
+                faculty="IT",
+                department="Software Engineering",
+                is_active=True,
+            ),
+            Course(
+                course_no="240101",
+                title="Other Faculty Course",
+                cr_hrs=3,
+                faculty="Other",
+                department="General",
+                is_active=False,
+            ),
+        ]
+    )
+    db_session.commit()
 
 
 def login(client: TestClient, email: str) -> str:
@@ -30,19 +63,19 @@ def add_drop_payload(
     if add_credits:
         entries.append(
             {
-            "action": "add",
-            "course_no": "SWE301",
-            "title": "Software Design",
-            "cr_hrs": add_credits,
-            "section": "A",
+                "action": "add",
+                "course_no": "140101",
+                "title": "Software Design",
+                "cr_hrs": add_credits,
+                "section": "A",
             }
         )
     if drop_credits:
         entries.append(
             {
                 "action": "drop",
-                "course_no": "SWE201",
-                "title": "Data Structures",
+                "course_no": "440101",
+                "title": "Capstone",
                 "cr_hrs": drop_credits,
                 "section": "B",
             }
@@ -53,6 +86,7 @@ def add_drop_payload(
         "academic_year": "2025-2026",
         "current_credits": current_credits,
         "is_visitor": False,
+        "student_signature": "student-signature",
         "course_entries": entries,
         "attachments": [
             {
@@ -65,37 +99,38 @@ def add_drop_payload(
     }
 
 
-def change_major_payload() -> dict:
+def change_major_payload(*, from_faculty: str = "IT", to_faculty: str = "Engineering") -> dict:
     return {
         "form_type": "change_major",
         "semester": "fall",
         "academic_year": "2025-2026",
-        "from_faculty": "Engineering",
+        "from_faculty": from_faculty,
         "from_major": "Software Engineering",
-        "to_faculty": "Business",
-        "to_major": "Management",
-        "cumulative_avg": "83.50",
-        "high_school_avg": "91.00",
-        "high_school_stream": "Scientific",
-        "year_obtained": 2021,
-        "total_passed_credits": 70,
+        "to_faculty": to_faculty,
+        "to_major": "Computer Engineering",
+        "student_signature": "student-signature",
     }
 
 
-def incomplete_payload(submitted_at: str) -> dict:
+def incomplete_payload(submitted_at: str = "2026-07-01T10:00:00+00:00", course_no: str = "440101") -> dict:
     return {
         "form_type": "incomplete_grade",
         "semester": "spring",
         "academic_year": "2025-2026",
-        "course_no": "SWE401",
+        "course_no": course_no,
         "course_title": "Capstone",
         "section": "A",
         "reason": "Medical emergency",
-        "midterm": "20.00",
-        "participation": "10.00",
-        "project": "25.00",
-        "makeup_exam_datetime": "2026-07-10T09:00:00+00:00",
+        "student_signature": "student-signature",
         "submitted_at": submitted_at,
+        "attachments": [
+            {
+                "filename": "medical.pdf",
+                "path": "/uploads/medical.pdf",
+                "content_type": "application/pdf",
+                "size": 100,
+            }
+        ],
     }
 
 
@@ -105,79 +140,110 @@ def create_request(client: TestClient, token: str, payload: dict) -> int:
     return response.json()["id"]
 
 
-def approve_request(client: TestClient, token: str, request_id: int) -> dict:
-    response = client.patch(
-        f"/requests/{request_id}/decision",
-        json={"decision": "approved", "comment": "ok", "signature": "reviewer-signature"},
-        headers=auth(token),
-    )
+def decide(client: TestClient, token: str, request_id: int, decision: str = "approved", **extra: object) -> dict:
+    payload = {"decision": decision, "comment": "ok", "signature": "approver-signature", **extra}
+    response = client.patch(f"/requests/{request_id}/decision", json=payload, headers=auth(token))
     assert response.status_code == 200, response.text
     return response.json()
 
 
-def test_add_drop_valid_fall_in_range(client: TestClient) -> None:
-    token = login(client, "student@aum.local")
-    request_id = create_request(client, token, add_drop_payload(current_credits=12, add_credits=3))
+def test_add_drop_dean_skipped_when_total_is_at_least_12(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    request_id = create_request(client, student_token, add_drop_payload(current_credits=12, add_credits=3))
 
-    detail = client.get(f"/requests/{request_id}", headers=auth(token)).json()
+    detail = client.get(f"/requests/{request_id}", headers=auth(student_token)).json()
 
     assert detail["status"] == "submitted"
     assert detail["details"]["total_credits_after"] == 15
     assert detail["details"]["requires_dean_approval"] is False
-    assert [approval["approver_name"] for approval in detail["approvals"]] == ["advisor"]
+    assert [(approval["approver_role"], approval["step_key"]) for approval in detail["approvals"]] == [
+        ("advisor", "advisor")
+    ]
 
 
-def test_add_drop_below_range_requires_dean(client: TestClient) -> None:
-    token = login(client, "student@aum.local")
-    request_id = create_request(client, token, add_drop_payload(current_credits=12, add_credits=0, drop_credits=3))
+def test_add_drop_dean_required_below_12_and_ordered_after_advisor(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    advisor_token = login(client, "advisor@aum.local")
+    dean_token = login(client, "ITdean@aum.local")
+    request_id = create_request(client, student_token, add_drop_payload(current_credits=12, add_credits=0, drop_credits=3))
 
-    detail = client.get(f"/requests/{request_id}", headers=auth(token)).json()
-
+    detail = client.get(f"/requests/{request_id}", headers=auth(student_token)).json()
     assert detail["details"]["total_credits_after"] == 9
     assert detail["details"]["requires_dean_approval"] is True
-    assert [approval["approver_name"] for approval in detail["approvals"]] == ["advisor", "dean"]
+    assert [(approval["approver_role"], approval["faculty"]) for approval in detail["approvals"]] == [
+        ("advisor", None),
+        ("dean", "IT"),
+    ]
+
+    first = decide(client, advisor_token, request_id)
+    second = decide(client, dean_token, request_id)
+
+    assert first["status"] == "under_review"
+    assert second["status"] == "approved"
 
 
-def test_add_drop_above_range_requires_dean(client: TestClient) -> None:
-    token = login(client, "student@aum.local")
-    request_id = create_request(client, token, add_drop_payload(current_credits=18, add_credits=3))
+def test_add_drop_above_18_skips_dean_under_new_rule(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    request_id = create_request(client, student_token, add_drop_payload(current_credits=18, add_credits=3))
 
-    detail = client.get(f"/requests/{request_id}", headers=auth(token)).json()
+    detail = client.get(f"/requests/{request_id}", headers=auth(student_token)).json()
 
     assert detail["details"]["total_credits_after"] == 21
-    assert detail["details"]["requires_dean_approval"] is True
-
-
-def test_add_drop_summer_valid(client: TestClient) -> None:
-    token = login(client, "student@aum.local")
-    request_id = create_request(client, token, add_drop_payload(semester="summer", current_credits=3, add_credits=3))
-
-    detail = client.get(f"/requests/{request_id}", headers=auth(token)).json()
-
-    assert detail["details"]["total_credits_after"] == 6
     assert detail["details"]["requires_dean_approval"] is False
+    assert len(detail["approvals"]) == 1
 
 
-def test_add_drop_special_study_over_cap_requires_dean(client: TestClient) -> None:
-    token = login(client, "special@aum.local")
-    request_id = create_request(client, token, add_drop_payload(current_credits=12, add_credits=3))
+def test_add_drop_two_step_recording(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    advisor_token = login(client, "advisor@aum.local")
+    registrar_token = login(client, "registrar@aum.local")
+    request_id = create_request(client, student_token, add_drop_payload())
+    decide(client, advisor_token, request_id)
 
-    detail = client.get(f"/requests/{request_id}", headers=auth(token)).json()
+    enter = client.patch(
+        f"/requests/{request_id}/record/enter",
+        json={"entered_by_name": "Registrar User", "signature": "entered-signature"},
+        headers=auth(registrar_token),
+    )
+    confirm = client.patch(
+        f"/requests/{request_id}/record/confirm",
+        json={"confirmed_by_name": "Registrar User", "signature": "confirmed-signature"},
+        headers=auth(registrar_token),
+    )
 
-    assert detail["details"]["total_credits_after"] == 15
-    assert detail["details"]["requires_dean_approval"] is True
+    assert enter.status_code == 200
+    assert enter.json()["status"] == "approved"
+    assert confirm.status_code == 200
+    assert confirm.json()["status"] == "recorded"
 
 
-def test_change_major_allowed_under_three(client: TestClient) -> None:
-    token = login(client, "student@aum.local")
-    request_id = create_request(client, token, change_major_payload())
+def test_change_major_routes_to_current_and_new_deans(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    it_dean_token = login(client, "ITdean@aum.local")
+    eng_dean_token = login(client, "ENGdean@aum.local")
+    request_id = create_request(client, student_token, change_major_payload())
 
-    detail = client.get(f"/requests/{request_id}", headers=auth(token)).json()
+    detail = client.get(f"/requests/{request_id}", headers=auth(student_token)).json()
+    assert [(approval["step_key"], approval["faculty"]) for approval in detail["approvals"]] == [
+        ("current_major_dean", "IT"),
+        ("new_major_dean", "Engineering"),
+    ]
 
-    assert detail["form_type"] == "change_major"
-    assert [approval["approver_name"] for approval in detail["approvals"]] == [
-        "current-major dean",
-        "new-major dean",
+    first = decide(client, it_dean_token, request_id)
+    second = decide(client, eng_dean_token, request_id)
+
+    assert first["status"] == "under_review"
+    assert second["status"] == "approved"
+
+
+def test_change_major_same_dean_collapses_to_one_approval(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    request_id = create_request(client, student_token, change_major_payload(from_faculty="IT", to_faculty="IT"))
+
+    detail = client.get(f"/requests/{request_id}", headers=auth(student_token)).json()
+
+    assert [(approval["step_key"], approval["faculty"]) for approval in detail["approvals"]] == [
+        ("current_major_dean", "IT")
     ]
 
 
@@ -203,102 +269,138 @@ def test_change_major_rejected_on_fourth(client: TestClient, db_session: Session
     assert "more than 3" in response.json()["detail"]
 
 
-def test_incomplete_grade_accepted_before_deadline(client: TestClient) -> None:
+def test_change_major_student_cannot_submit_academic_info(client: TestClient) -> None:
     token = login(client, "student@aum.local")
-    response = client.post(
-        "/requests",
-        json=incomplete_payload("2026-07-01T10:00:00+00:00"),
-        headers=auth(token),
+    payload = change_major_payload()
+    payload["cumulative_avg"] = "90.00"
+
+    response = client.post("/requests", json=payload, headers=auth(token))
+
+    assert response.status_code == 422
+
+
+def test_change_major_registrar_fills_academic_info(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    it_dean_token = login(client, "ITdean@aum.local")
+    eng_dean_token = login(client, "ENGdean@aum.local")
+    registrar_token = login(client, "registrar@aum.local")
+    request_id = create_request(client, student_token, change_major_payload())
+    decide(client, it_dean_token, request_id)
+    decide(client, eng_dean_token, request_id)
+
+    response = client.patch(
+        f"/requests/{request_id}/record/enter",
+        json={
+            "entered_by_name": "Registrar User",
+            "signature": "entered-signature",
+            "cumulative_avg": "83.50",
+            "high_school_avg": "91.00",
+            "high_school_stream": "Scientific",
+            "year_obtained": 2021,
+            "total_passed_credits": 70,
+        },
+        headers=auth(registrar_token),
     )
+    detail = client.get(f"/requests/{request_id}", headers=auth(registrar_token)).json()
 
     assert response.status_code == 200
+    assert detail["details"]["cumulative_avg"] == "83.50"
+    assert detail["details"]["total_passed_credits"] == 70
 
 
-def test_incomplete_grade_rejected_after_deadline(client: TestClient) -> None:
+def test_incomplete_grade_accepted_before_deadline_and_rejected_after(client: TestClient) -> None:
     token = login(client, "student@aum.local")
-    response = client.post(
-        "/requests",
-        json=incomplete_payload("2026-07-20T10:00:00+00:00"),
-        headers=auth(token),
+
+    accepted = client.post("/requests", json=incomplete_payload("2026-07-01T10:00:00+00:00"), headers=auth(token))
+    rejected = client.post("/requests", json=incomplete_payload("2026-07-20T10:00:00+00:00"), headers=auth(token))
+
+    assert accepted.status_code == 200
+    assert rejected.status_code == 400
+    assert "deadline" in rejected.json()["detail"]
+
+
+def test_incomplete_grade_student_cannot_submit_marks_or_makeup(client: TestClient) -> None:
+    token = login(client, "student@aum.local")
+    payload = incomplete_payload()
+    payload["midterm"] = "20.00"
+    payload["makeup_exam_datetime"] = "2026-07-10T09:00:00+00:00"
+
+    response = client.post("/requests", json=payload, headers=auth(token))
+
+    assert response.status_code == 422
+
+
+def test_incomplete_grade_dean_blocked_until_instructor_marks_then_approves_with_makeup(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    instructor_token = login(client, "instructor@aum.local")
+    dean_token = login(client, "ITdean@aum.local")
+    request_id = create_request(client, student_token, incomplete_payload())
+
+    blocked = client.patch(
+        f"/requests/{request_id}/decision",
+        json={"decision": "approved", "comment": "ok", "signature": "dean-signature"},
+        headers=auth(dean_token),
     )
+    marks = client.patch(
+        f"/requests/{request_id}/marks",
+        json={"midterm": "20.00", "participation": "10.00", "project": "25.00"},
+        headers=auth(instructor_token),
+    )
+    approved = decide(
+        client,
+        dean_token,
+        request_id,
+        makeup_exam_datetime="2026-07-10T09:00:00+00:00",
+    )
+
+    assert blocked.status_code == 400
+    assert "Instructor marks" in blocked.json()["detail"]
+    assert marks.status_code == 200
+    assert marks.json()["details"]["instructor_marks_entered"] is True
+    assert approved["status"] == "approved"
+
+
+def test_incomplete_grade_course_without_matching_dean_returns_400(client: TestClient) -> None:
+    token = login(client, "student@aum.local")
+
+    response = client.post("/requests", json=incomplete_payload(course_no="240101"), headers=auth(token))
 
     assert response.status_code == 400
-    assert "deadline" in response.json()["detail"]
+    assert "No dean found for faculty 'Other'" in response.json()["detail"]
 
 
-def test_decision_approve_moves_status_and_reject_sets_rejected(client: TestClient) -> None:
+def test_decision_reject_sets_rejected(client: TestClient) -> None:
     student_token = login(client, "student@aum.local")
-    reviewer_token = login(client, "reviewer@aum.local")
-    approved_id = create_request(client, student_token, add_drop_payload(current_credits=12, add_credits=3))
-    rejected_id = create_request(client, student_token, add_drop_payload(current_credits=12, add_credits=3))
+    advisor_token = login(client, "advisor@aum.local")
+    request_id = create_request(client, student_token, add_drop_payload())
 
-    approved = approve_request(client, reviewer_token, approved_id)
-    rejected = client.patch(
-        f"/requests/{rejected_id}/decision",
-        json={"decision": "rejected", "comment": "no", "signature": "reviewer-signature"},
-        headers=auth(reviewer_token),
-    )
+    rejected = decide(client, advisor_token, request_id, decision="rejected")
 
-    assert approved["status"] == "approved"
-    assert rejected.status_code == 200
-    assert rejected.json()["status"] == "rejected"
+    assert rejected["status"] == "rejected"
 
 
-def test_multistep_approval_moves_under_review_then_approved(client: TestClient) -> None:
+def test_rbac_student_cannot_approve_advisor_cannot_record_and_registrar_cannot_enter_marks(client: TestClient) -> None:
     student_token = login(client, "student@aum.local")
-    reviewer_token = login(client, "reviewer@aum.local")
-    request_id = create_request(client, student_token, add_drop_payload(current_credits=18, add_credits=3))
-
-    first = approve_request(client, reviewer_token, request_id)
-    second = approve_request(client, reviewer_token, request_id)
-
-    assert first["status"] == "under_review"
-    assert second["status"] == "approved"
-
-
-def test_officer_record_only_works_on_approved(client: TestClient) -> None:
-    student_token = login(client, "student@aum.local")
-    reviewer_token = login(client, "reviewer@aum.local")
-    officer_token = login(client, "officer@aum.local")
-    submitted_id = create_request(client, student_token, add_drop_payload(current_credits=12, add_credits=3))
-    approved_id = create_request(client, student_token, add_drop_payload(current_credits=12, add_credits=3))
-    approve_request(client, reviewer_token, approved_id)
-
-    submitted_record = client.patch(
-        f"/requests/{submitted_id}/record",
-        json={"officer_name": "Officer User", "signature": "officer-signature"},
-        headers=auth(officer_token),
-    )
-    approved_record = client.patch(
-        f"/requests/{approved_id}/record",
-        json={
-            "officer_name": "Officer User",
-            "signature": "officer-signature",
-            "recorded_at": datetime.now(UTC).isoformat(),
-        },
-        headers=auth(officer_token),
-    )
-
-    assert submitted_record.status_code == 400
-    assert approved_record.status_code == 200
-    assert approved_record.json()["status"] == "recorded"
-
-
-def test_rbac_student_cannot_approve_and_reviewer_cannot_record(client: TestClient) -> None:
-    student_token = login(client, "student@aum.local")
-    reviewer_token = login(client, "reviewer@aum.local")
-    request_id = create_request(client, student_token, add_drop_payload(current_credits=12, add_credits=3))
+    advisor_token = login(client, "advisor@aum.local")
+    registrar_token = login(client, "registrar@aum.local")
+    request_id = create_request(client, student_token, add_drop_payload())
 
     student_approve = client.patch(
         f"/requests/{request_id}/decision",
         json={"decision": "approved", "comment": "no", "signature": "student-signature"},
         headers=auth(student_token),
     )
-    reviewer_record = client.patch(
-        f"/requests/{request_id}/record",
-        json={"officer_name": "Reviewer User", "signature": "reviewer-signature"},
-        headers=auth(reviewer_token),
+    advisor_record = client.patch(
+        f"/requests/{request_id}/record/enter",
+        json={"entered_by_name": "Advisor User", "signature": "advisor-signature"},
+        headers=auth(advisor_token),
+    )
+    registrar_marks = client.patch(
+        f"/requests/{request_id}/marks",
+        json={"midterm": "20.00", "participation": "10.00", "project": "25.00"},
+        headers=auth(registrar_token),
     )
 
     assert student_approve.status_code == 403
-    assert reviewer_record.status_code == 403
+    assert advisor_record.status_code == 403
+    assert registrar_marks.status_code == 403

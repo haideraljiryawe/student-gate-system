@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { requestsApi } from '../lib/requests'
 import { extractApiError } from '../lib/errors'
 import RequestStatusBadge from '../components/RequestStatusBadge'
+import { useAuth } from '../context/AuthContext'
 import type { RequestSummaryOut } from '../types/request'
 
 const REVIEWABLE = new Set(['submitted', 'under_review'])
@@ -16,6 +17,7 @@ const formTypeLabel: Record<string, string> = {
 
 export default function ReviewerDashboard() {
   const { t } = useTranslation()
+  const { user } = useAuth()
   const [requests, setRequests] = useState<RequestSummaryOut[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -27,6 +29,8 @@ export default function ReviewerDashboard() {
       .catch((err) => setError(extractApiError(err)))
       .finally(() => setLoading(false))
   }, [])
+
+  const basePath = user?.role && ['advisor', 'dean', 'instructor'].includes(user.role) ? `/${user.role}` : '/reviewer'
 
   return (
     <div className="max-w-4xl">
@@ -71,7 +75,7 @@ export default function ReviewerDashboard() {
                   <td className="px-4 py-3 text-gray-600 capitalize">{req.semester} {req.academic_year}</td>
                   <td className="px-4 py-3"><RequestStatusBadge status={req.status} /></td>
                   <td className="px-4 py-3">
-                    <Link to={`/reviewer/${req.id}`} className="text-indigo-600 hover:underline font-medium text-xs">
+                    <Link to={`${basePath}/${req.id}`} className="text-indigo-600 hover:underline font-medium text-xs">
                       {t('review.view')}
                     </Link>
                   </td>

@@ -24,5 +24,6 @@ class CourseQuery(BaseModel):
     q: str | None = None
     faculty: str | None = None
     department: str | None = None
+    include_inactive: bool = False
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=20, ge=1, le=100)

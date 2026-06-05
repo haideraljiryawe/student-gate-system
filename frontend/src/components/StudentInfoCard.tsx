@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../context/AuthContext'
 
-/** Read-only student profile card shown at the top of every request form. */
 export default function StudentInfoCard() {
   const { t } = useTranslation()
   const { user } = useAuth()
@@ -11,11 +10,10 @@ export default function StudentInfoCard() {
 
   const fields: [string, string | null | undefined][] = [
     [t('forms.univ_id'), s.univ_id],
+    [t('forms.student_name'), user?.name],
     [t('forms.faculty'), s.faculty],
     [t('forms.major'), s.major],
     [t('forms.mobile'), s.mobile],
-    ['Name', user?.name],
-    ['Email', user?.email],
   ]
 
   return (

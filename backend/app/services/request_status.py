@@ -6,7 +6,8 @@ from app.models.form_request import FormRequest
 
 
 def recompute_request_status(request: FormRequest) -> RequestStatus:
-    decisions = [approval.decision for approval in request.approvals]
+    approvals = sorted(request.approvals, key=lambda approval: approval.sequence_order)
+    decisions = [approval.decision for approval in approvals]
     if any(decision == ApprovalDecision.REJECTED for decision in decisions):
         request.status = RequestStatus.REJECTED
     elif decisions and all(decision == ApprovalDecision.APPROVED for decision in decisions):
@@ -16,6 +17,16 @@ def recompute_request_status(request: FormRequest) -> RequestStatus:
     else:
         request.status = RequestStatus.SUBMITTED
     return request.status
+
+
+def next_pending_approval(request: FormRequest) -> Approval | None:
+    approvals = sorted(request.approvals, key=lambda approval: approval.sequence_order)
+    for approval in approvals:
+        if approval.decision == ApprovalDecision.REJECTED:
+            return None
+        if approval.decision == ApprovalDecision.PENDING:
+            return approval
+    return None
 
 
 def mark_approval(

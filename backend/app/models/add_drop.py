@@ -23,6 +23,7 @@ class AddDropDetail(Base):
     total_credits_after: Mapped[int] = mapped_column(Integer, nullable=False)
     requires_dean_approval: Mapped[bool] = mapped_column(Boolean, nullable=False)
     is_visitor: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    student_signature: Mapped[str | None] = mapped_column(String(255))
 
     request: Mapped["FormRequest"] = relationship(back_populates="add_drop_detail")
 

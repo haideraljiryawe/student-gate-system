@@ -42,6 +42,7 @@ export default function RecordDetailPage() {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const basePath = user?.role === 'registrar' ? '/registrar' : '/officer'
 
   useEffect(() => {
     if (!id) return
@@ -66,11 +67,15 @@ export default function RecordDetailPage() {
     setSubmitError(null)
     setSubmitting(true)
     try {
-      await requestsApi.record(req.id, {
-        officer_name: officerName.trim(),
+      await requestsApi.recordEnter(req.id, {
+        entered_by_name: officerName.trim(),
         signature: signature.trim(),
       })
-      navigate('/officer')
+      await requestsApi.recordConfirm(req.id, {
+        confirmed_by_name: officerName.trim(),
+        signature: signature.trim(),
+      })
+      navigate(basePath)
     } catch (err) {
       setSubmitError(extractApiError(err))
     } finally {
@@ -92,7 +97,7 @@ export default function RecordDetailPage() {
         <div className="rounded-lg bg-red-50 border border-red-100 px-4 py-3 text-sm text-red-700 mb-4">
           {fetchError ?? 'Request not found.'}
         </div>
-        <button onClick={() => navigate('/officer')} className="text-sm text-indigo-600 hover:underline">
+        <button onClick={() => navigate(basePath)} className="text-sm text-indigo-600 hover:underline">
           ← {t('record.back')}
         </button>
       </div>
@@ -105,7 +110,7 @@ export default function RecordDetailPage() {
     <div className="max-w-3xl space-y-6">
       {/* Header */}
       <div>
-        <button onClick={() => navigate('/officer')} className="text-sm text-indigo-600 hover:underline mb-3 block">
+        <button onClick={() => navigate(basePath)} className="text-sm text-indigo-600 hover:underline mb-3 block">
           ← {t('record.back')}
         </button>
         <div className="flex flex-wrap items-center gap-3">

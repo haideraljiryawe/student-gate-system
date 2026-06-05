@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { requestsApi } from '../../lib/requests'
 import { extractApiError } from '../../lib/errors'
 import RequestStatusBadge from '../../components/RequestStatusBadge'
+import { useAuth } from '../../context/AuthContext'
 import type { RequestDetailOut } from '../../types/request'
 
 const inp =
@@ -24,6 +25,7 @@ export default function ReviewDetailPage() {
   const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { user } = useAuth()
 
   const [req, setReq] = useState<RequestDetailOut | null>(null)
   const [loading, setLoading] = useState(true)
@@ -35,6 +37,7 @@ export default function ReviewDetailPage() {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const basePath = user?.role && ['advisor', 'dean', 'instructor'].includes(user.role) ? `/${user.role}` : '/reviewer'
 
   useEffect(() => {
     if (!id) return
@@ -63,7 +66,7 @@ export default function ReviewDetailPage() {
         comment: comment.trim() || null,
         signature: signature.trim(),
       })
-      navigate('/reviewer')
+      navigate(basePath)
     } catch (err) {
       setSubmitError(extractApiError(err))
     } finally {
@@ -85,7 +88,7 @@ export default function ReviewDetailPage() {
         <div className="rounded-lg bg-red-50 border border-red-100 px-4 py-3 text-sm text-red-700 mb-4">
           {fetchError ?? 'Request not found.'}
         </div>
-        <button onClick={() => navigate('/reviewer')} className="text-sm text-indigo-600 hover:underline">
+        <button onClick={() => navigate(basePath)} className="text-sm text-indigo-600 hover:underline">
           ← {t('review.back')}
         </button>
       </div>
@@ -104,7 +107,7 @@ export default function ReviewDetailPage() {
     <div className="max-w-3xl space-y-6">
       {/* Header */}
       <div>
-        <button onClick={() => navigate('/reviewer')} className="text-sm text-indigo-600 hover:underline mb-3 block">
+        <button onClick={() => navigate(basePath)} className="text-sm text-indigo-600 hover:underline mb-3 block">
           ← {t('review.back')}
         </button>
         <div className="flex flex-wrap items-center gap-3">

@@ -26,5 +26,6 @@ def read_current_user(current_user: Annotated[User, Depends(get_current_user)]) 
         name=current_user.name,
         email=current_user.email,
         role=current_user.role,
+        faculty=current_user.faculty,
         student=student_profile,
     )

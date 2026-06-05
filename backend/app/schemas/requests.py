@@ -2,12 +2,14 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
-from app.models.enums import ApprovalDecision, CourseAction, FormType, RequestStatus, Semester
+from app.models.enums import ApprovalDecision, CourseAction, Faculty, FormType, RequestStatus, Semester
 
 
 class AttachmentIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     filename: str
     path: str
     content_type: str
@@ -15,6 +17,8 @@ class AttachmentIn(BaseModel):
 
 
 class CourseEntryIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     action: CourseAction
     course_no: str
     title: str
@@ -23,6 +27,8 @@ class CourseEntryIn(BaseModel):
 
 
 class BaseRequestCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     semester: Semester
     academic_year: str
     attachments: list[AttachmentIn] = Field(default_factory=list)
@@ -32,20 +38,17 @@ class AddDropRequestCreate(BaseRequestCreate):
     form_type: Literal[FormType.ADD_DROP]
     current_credits: int = Field(ge=0)
     is_visitor: bool = False
+    student_signature: str = Field(min_length=1)
     course_entries: list[CourseEntryIn] = Field(min_length=1)
 
 
 class ChangeMajorRequestCreate(BaseRequestCreate):
     form_type: Literal[FormType.CHANGE_MAJOR]
-    from_faculty: str
+    from_faculty: Faculty
     from_major: str
-    to_faculty: str
+    to_faculty: Faculty
     to_major: str
-    cumulative_avg: Decimal | None = None
-    high_school_avg: Decimal | None = None
-    high_school_stream: str | None = None
-    year_obtained: int | None = None
-    total_passed_credits: int | None = None
+    student_signature: str = Field(min_length=1)
 
 
 class IncompleteGradeRequestCreate(BaseRequestCreate):
@@ -54,10 +57,7 @@ class IncompleteGradeRequestCreate(BaseRequestCreate):
     course_title: str
     section: str | None = None
     reason: str
-    midterm: Decimal | None = None
-    participation: Decimal | None = None
-    project: Decimal | None = None
-    makeup_exam_datetime: datetime | None = None
+    student_signature: str = Field(min_length=1)
     submitted_at: datetime | None = None
 
 
@@ -68,15 +68,41 @@ RequestCreate = Annotated[
 
 
 class DecisionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     decision: ApprovalDecision
     comment: str | None = None
     signature: str
+    makeup_exam_datetime: datetime | None = None
 
 
-class RecordIn(BaseModel):
-    officer_name: str
+class InstructorMarksIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    midterm: Decimal = Field(ge=0)
+    participation: Decimal = Field(ge=0)
+    project: Decimal = Field(ge=0)
+
+
+class RecordEnterIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    entered_by_name: str
     signature: str
-    recorded_at: datetime | None = None
+    entered_at: datetime | None = None
+    cumulative_avg: Decimal | None = None
+    high_school_avg: Decimal | None = None
+    high_school_stream: str | None = None
+    year_obtained: int | None = None
+    total_passed_credits: int | None = None
+
+
+class RecordConfirmIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    confirmed_by_name: str
+    signature: str
+    confirmed_at: datetime | None = None
 
 
 class CreatedRequestOut(BaseModel):
@@ -102,6 +128,9 @@ class AttachmentOut(BaseModel):
 class ApprovalOut(BaseModel):
     approver_role: str
     approver_name: str
+    sequence_order: int
+    step_key: str | None
+    faculty: str | None
     decision: ApprovalDecision
     comment: str | None
     signature: str | None
@@ -119,6 +148,7 @@ class RequestSummaryOut(BaseModel):
 
 class RequestDetailOut(RequestSummaryOut):
     details: dict
+    recording: dict
     course_entries: list[CourseEntryOut] = Field(default_factory=list)
     attachments: list[AttachmentOut] = Field(default_factory=list)
     approvals: list[ApprovalOut] = Field(default_factory=list)

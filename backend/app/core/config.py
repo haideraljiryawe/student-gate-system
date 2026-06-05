@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     jwt_secret: str
     jwt_expire_minutes: int = 60
     incomplete_grade_deadline: str = "auto"
+    pdf_min_status: str = "approved"
     cors_origins: list[str] = ["http://localhost:5174"]
 
     model_config = SettingsConfigDict(

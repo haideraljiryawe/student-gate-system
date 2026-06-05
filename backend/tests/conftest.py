@@ -55,26 +55,46 @@ def reset_database() -> Generator[None, None, None]:
             password_hash=hash_password("Pass123!"),
             role=UserRole.STUDENT,
         )
-        reviewer_user = User(
-            name="Reviewer User",
-            email="reviewer@aum.local",
+        advisor_user = User(
+            name="Advisor User",
+            email="advisor@aum.local",
             password_hash=hash_password("Pass123!"),
-            role=UserRole.REVIEWER,
+            role=UserRole.ADVISOR,
         )
-        officer_user = User(
-            name="Officer User",
-            email="officer@aum.local",
+        instructor_user = User(
+            name="Instructor User",
+            email="instructor@aum.local",
             password_hash=hash_password("Pass123!"),
-            role=UserRole.OFFICER,
+            role=UserRole.INSTRUCTOR,
         )
-        db.add_all([student_user, special_user, reviewer_user, officer_user])
+        it_dean_user = User(
+            name="IT Dean",
+            email="ITdean@aum.local",
+            password_hash=hash_password("Pass123!"),
+            role=UserRole.DEAN,
+            faculty="IT",
+        )
+        eng_dean_user = User(
+            name="Engineering Dean",
+            email="ENGdean@aum.local",
+            password_hash=hash_password("Pass123!"),
+            role=UserRole.DEAN,
+            faculty="Engineering",
+        )
+        registrar_user = User(
+            name="Registrar User",
+            email="registrar@aum.local",
+            password_hash=hash_password("Pass123!"),
+            role=UserRole.REGISTRAR,
+        )
+        db.add_all([student_user, special_user, advisor_user, instructor_user, it_dean_user, eng_dean_user, registrar_user])
         db.flush()
         db.add_all(
             [
                 Student(
                     user_id=student_user.id,
                     univ_id="20210001",
-                    faculty="Engineering",
+                    faculty="IT",
                     major="Software Engineering",
                     mobile="0790000000",
                     is_special_study=False,
@@ -82,7 +102,7 @@ def reset_database() -> Generator[None, None, None]:
                 Student(
                     user_id=special_user.id,
                     univ_id="20210002",
-                    faculty="Engineering",
+                    faculty="IT",
                     major="Software Engineering",
                     mobile="0790000001",
                     is_special_study=True,

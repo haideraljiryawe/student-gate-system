@@ -5,7 +5,9 @@
   "nav": {
     "new_request": "New Request",
     "my_requests": "My Requests",
-    "pending_reviews": "Pending Reviews",
+    "pending_approvals": "Pending Approvals",
+    "mark_entry": "Mark Entry",
+    "dean_approvals": "Dean Approvals",
     "records_queue": "Records Queue",
     "course_guide": "Course Guide"
   },
@@ -30,9 +32,9 @@
   "dashboard": {
     "student_welcome": "Welcome, Student",
     "student_empty": "You have no active requests. Click New Request to get started.",
-    "reviewer_welcome": "Welcome, Reviewer",
+    "reviewer_welcome": "Welcome",
     "reviewer_empty": "No forms are pending your review.",
-    "officer_welcome": "Welcome, Officer",
+    "officer_welcome": "Welcome, Registrar",
     "officer_empty": "The records queue is empty."
   },
 
@@ -61,30 +63,34 @@
     "select_type": "Select Form Type",
     "select_type_hint": "Choose the form you want to submit",
 
-    "title_add_drop": "Add / Drop Request",
-    "title_change_major": "Change of Major",
-    "title_incomplete_grade": "Incomplete Grade Request",
+    "title_add_drop": "Add / Drop Form",
+    "title_change_major": "Change of Major Form",
+    "title_incomplete_grade": "Incomplete Grade Request Form",
 
     "student_info": "Student Information",
-    "univ_id": "University ID",
+    "univ_id": "Student Univ. ID",
+    "student_name": "Student's Name",
     "faculty": "Faculty",
     "major": "Major",
-    "mobile": "Mobile",
+    "mobile": "Mobile #",
 
     "semester": "Semester",
     "academic_year": "Academic Year",
     "academic_year_placeholder": "2024-2025",
-    "is_visitor": "Visitor Student",
+
+    "student_type": "Student Type",
+    "regular": "Regular",
+    "visitor": "Visitor",
 
     "current_credits": "Current Credits (before this change)",
-    "total_after": "Total Credits After Change",
+    "total_credit_hours_after": "Total number of credit hours after Add/Drop",
     "warning_credits": "Total is outside the allowed range for this semester. Dean approval may be required.",
 
-    "courses_to_drop": "Courses to Drop",
-    "courses_to_add": "Courses to Add",
+    "courses_to_drop": "Courses to be dropped",
+    "courses_to_add": "Courses to be added",
     "course_no": "Course No.",
     "course_title": "Course Title",
-    "cr_hrs": "Cr. Hrs",
+    "cr_hrs": "Cr. Hrs.",
     "section": "Section",
     "add_row": "Add Row",
     "remove": "Remove",
@@ -94,22 +100,24 @@
     "from_major": "Current Major",
     "to_faculty": "Requested Faculty",
     "to_major": "Requested Major",
-    "academic_info": "Academic Record (optional)",
+    "select_faculty": "Select faculty…",
+
     "cumulative_avg": "Cumulative Average",
     "high_school_avg": "High School Average",
     "high_school_stream": "High School Stream",
     "year_obtained": "Year Obtained",
-    "total_passed_credits": "Total Passed Credits",
+    "total_passed_credits": "Total Passed Credit Hours",
 
-    "reason": "Reason for Request",
+    "reason_for_request": "Reason for Request",
+    "reason_incomplete": "for the following reason:",
     "reason_placeholder": "Describe the circumstances that prevented completing the course…",
-    "marks": "Marks Earned (optional)",
-    "midterm": "Midterm Score",
-    "participation": "Participation Score",
-    "project": "Project Score",
-    "makeup_exam": "Makeup Exam Date & Time (optional)",
+
+    "student_signature": "Student's Signature",
+    "signature_placeholder": "Type your full name as signature",
+    "date": "Date",
+
     "attachments": "Supporting Documents (optional)",
-    "attachments_hint": "Select one or more files",
+    "attachments_hint": "Select one or more files. Attach documents that support your request.",
     "files_selected": "{{count}} file(s) selected",
 
     "submit": "Submit Request",
@@ -141,7 +149,8 @@
     "col_approver": "Approver",
     "col_decision": "Decision",
     "col_comment": "Comment",
-    "col_date": "Date"
+    "col_date": "Date",
+    "recording_info": "Recording Information"
   },
 
   "review": {
@@ -161,6 +170,80 @@
     "submit_decision": "Submit Decision",
     "submitting": "Submitting…",
     "already_decided": "This request has already received a decision."
+  },
+
+  "advisor": {
+    "queue_title": "Pending Approvals",
+    "no_queue": "No requests are pending your approval.",
+    "view": "Review",
+    "back": "Back to queue"
+  },
+
+  "instructor": {
+    "queue_title": "Mark Entry Queue",
+    "no_queue": "No incomplete grade requests are awaiting mark entry.",
+    "view": "Enter Marks",
+    "back": "Back to queue"
+  },
+
+  "dean": {
+    "queue_title": "Dean Approvals",
+    "no_queue": "No requests are pending your approval.",
+    "view": "Review",
+    "back": "Back to queue",
+    "makeup_exam": "Makeup Exam Day, Date and Time",
+    "makeup_required": "Makeup exam date and time is required when approving.",
+    "marks_required": "Marks must be entered by the course instructor before this request can be approved."
+  },
+
+  "registrar": {
+    "queue_title": "Records Queue",
+    "no_queue": "No approved requests are awaiting recording.",
+    "view": "Record",
+    "back": "Back to queue",
+    "enter_section": "Step 1 — Enter Record",
+    "confirm_section": "Step 2 — Confirm Record",
+    "entered_by_name": "Entered By (Name)",
+    "confirmed_by_name": "Confirmed By (Name)",
+    "signature": "Signature",
+    "signature_placeholder": "Type your full name as signature",
+    "enter_action": "Enter Record",
+    "confirm_action": "Confirm Record",
+    "submitting": "Processing…",
+    "already_recorded": "This request has already been recorded.",
+    "academic_info_section": "Academic Information (for Change of Major)",
+    "step1_done": "Step 1 complete — record entered",
+    "entered_by_label": "Entered by"
+  },
+
+  "marks": {
+    "section_title": "Marks obtained by student before the final exam",
+    "to_be_filled_instructor": "To be filled by course instructor",
+    "midterm": "Midterm Exam (30%)",
+    "participation": "Participation, Assignments & Quizzes (10%)",
+    "project": "Project (20%)",
+    "submit": "Submit Marks",
+    "submitting": "Submitting marks…",
+    "already_entered": "Marks have already been entered by the instructor."
+  },
+
+  "notifications": {
+    "title": "Notifications",
+    "bell_tooltip": "Notifications",
+    "mark_all_read": "Mark all as read",
+    "empty": "No notifications yet.",
+    "just_now": "just now",
+    "minutes_ago": "{{count}}m ago",
+    "hours_ago": "{{count}}h ago",
+    "days_ago": "{{count}}d ago"
+  },
+
+  "pdf": {
+    "download": "Download PDF",
+    "downloading": "Downloading…",
+    "error_forbidden": "You do not have permission to download this PDF.",
+    "error_not_found": "PDF not available yet.",
+    "error_generic": "PDF download failed. Please try again."
   },
 
   "autocomplete": {
@@ -183,7 +266,7 @@
     "total_results": "{{count}} course(s) found",
     "col_course_no": "Course No.",
     "col_title": "Title",
-    "col_cr_hrs": "Cr. Hrs",
+    "col_cr_hrs": "Cr. Hrs.",
     "col_faculty": "Faculty",
     "col_department": "Department",
     "description": "Description",

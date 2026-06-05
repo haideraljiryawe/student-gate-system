@@ -24,6 +24,7 @@ class ChangeMajorDetail(Base):
     from_major: Mapped[str] = mapped_column(String(255), nullable=False)
     to_faculty: Mapped[str] = mapped_column(String(255), nullable=False)
     to_major: Mapped[str] = mapped_column(String(255), nullable=False)
+    student_signature: Mapped[str | None] = mapped_column(String(255))
     cumulative_avg: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     high_school_avg: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     high_school_stream: Mapped[str | None] = mapped_column(String(255))

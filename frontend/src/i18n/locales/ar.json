@@ -5,7 +5,9 @@
   "nav": {
     "new_request": "طلب جديد",
     "my_requests": "طلباتي",
-    "pending_reviews": "المراجعات المعلّقة",
+    "pending_approvals": "الموافقات المعلّقة",
+    "mark_entry": "إدخال الدرجات",
+    "dean_approvals": "موافقات العميد",
     "records_queue": "قائمة انتظار السجلات",
     "course_guide": "دليل المقررات"
   },
@@ -30,9 +32,9 @@
   "dashboard": {
     "student_welcome": "مرحباً، أيها الطالب",
     "student_empty": "ليس لديك طلبات نشطة. اضغط على «طلب جديد» للبدء.",
-    "reviewer_welcome": "مرحباً، أيها المراجع",
+    "reviewer_welcome": "مرحباً",
     "reviewer_empty": "لا توجد نماذج تنتظر مراجعتك.",
-    "officer_welcome": "مرحباً، أيها الموظف",
+    "officer_welcome": "مرحباً، أيها المسجّل",
     "officer_empty": "قائمة انتظار السجلات فارغة."
   },
 
@@ -66,18 +68,22 @@
     "title_incomplete_grade": "نموذج طلب درجة ناقصة",
 
     "student_info": "بيانات الطالب",
-    "univ_id": "الرقم الجامعي",
+    "univ_id": "الرقم الجامعي للطالب",
+    "student_name": "اسم الطالب",
     "faculty": "الكلية",
     "major": "التخصص",
-    "mobile": "الجوال",
+    "mobile": "رقم الجوال",
 
     "semester": "الفصل الدراسي",
     "academic_year": "العام الأكاديمي",
     "academic_year_placeholder": "2024-2025",
-    "is_visitor": "طالب زائر",
+
+    "student_type": "نوع الطالب",
+    "regular": "منتظم",
+    "visitor": "زائر",
 
     "current_credits": "الساعات المعتمدة الحالية (قبل التغيير)",
-    "total_after": "إجمالي الساعات بعد التغيير",
+    "total_credit_hours_after": "إجمالي ساعات الدراسة بعد الإضافة / الحذف",
     "warning_credits": "الإجمالي خارج النطاق المسموح به لهذا الفصل. قد يلزم موافقة العميد.",
 
     "courses_to_drop": "المقررات المراد حذفها",
@@ -94,22 +100,24 @@
     "from_major": "التخصص الحالي",
     "to_faculty": "الكلية المطلوبة",
     "to_major": "التخصص المطلوب",
-    "academic_info": "السجل الأكاديمي (اختياري)",
+    "select_faculty": "اختر الكلية…",
+
     "cumulative_avg": "المعدل التراكمي",
     "high_school_avg": "معدل الثانوية",
     "high_school_stream": "فرع الثانوية",
     "year_obtained": "سنة الحصول عليها",
     "total_passed_credits": "إجمالي الساعات الناجحة",
 
-    "reason": "سبب الطلب",
+    "reason_for_request": "سبب الطلب",
+    "reason_incomplete": "للأسباب التالية:",
     "reason_placeholder": "اشرح الظروف التي حالت دون إتمام المقرر…",
-    "marks": "الدرجات المحصّلة (اختياري)",
-    "midterm": "درجة منتصف الفصل",
-    "participation": "درجة المشاركة",
-    "project": "درجة المشروع",
-    "makeup_exam": "تاريخ ووقت الاختبار التعويضي (اختياري)",
+
+    "student_signature": "توقيع الطالب",
+    "signature_placeholder": "اكتب اسمك الكامل كتوقيع",
+    "date": "التاريخ",
+
     "attachments": "المستندات الداعمة (اختياري)",
-    "attachments_hint": "اختر ملفاً أو أكثر",
+    "attachments_hint": "اختر ملفاً أو أكثر. أرفق المستندات الداعمة لطلبك.",
     "files_selected": "{{count}} ملف(ات) مختار(ة)",
 
     "submit": "تقديم الطلب",
@@ -141,7 +149,8 @@
     "col_approver": "المُعتمِد",
     "col_decision": "القرار",
     "col_comment": "التعليق",
-    "col_date": "التاريخ"
+    "col_date": "التاريخ",
+    "recording_info": "معلومات التسجيل"
   },
 
   "review": {
@@ -161,6 +170,80 @@
     "submit_decision": "إرسال القرار",
     "submitting": "جارٍ الإرسال…",
     "already_decided": "تم اتخاذ قرار بشأن هذا الطلب من قبل."
+  },
+
+  "advisor": {
+    "queue_title": "الموافقات المعلّقة",
+    "no_queue": "لا توجد طلبات تنتظر موافقتك.",
+    "view": "مراجعة",
+    "back": "العودة إلى القائمة"
+  },
+
+  "instructor": {
+    "queue_title": "قائمة إدخال الدرجات",
+    "no_queue": "لا توجد طلبات درجات ناقصة تنتظر إدخال الدرجات.",
+    "view": "إدخال الدرجات",
+    "back": "العودة إلى القائمة"
+  },
+
+  "dean": {
+    "queue_title": "موافقات العميد",
+    "no_queue": "لا توجد طلبات تنتظر موافقتك.",
+    "view": "مراجعة",
+    "back": "العودة إلى القائمة",
+    "makeup_exam": "يوم وتاريخ ووقت الاختبار التعويضي",
+    "makeup_required": "يجب تحديد تاريخ ووقت الاختبار التعويضي عند الموافقة.",
+    "marks_required": "يجب إدخال الدرجات من قِبل مدرّس المقرر قبل الموافقة على هذا الطلب."
+  },
+
+  "registrar": {
+    "queue_title": "قائمة انتظار السجلات",
+    "no_queue": "لا توجد طلبات مقبولة تنتظر التسجيل.",
+    "view": "تسجيل",
+    "back": "العودة إلى القائمة",
+    "enter_section": "الخطوة 1 — إدخال السجل",
+    "confirm_section": "الخطوة 2 — تأكيد السجل",
+    "entered_by_name": "أُدخل بواسطة (الاسم)",
+    "confirmed_by_name": "أُكّد بواسطة (الاسم)",
+    "signature": "التوقيع",
+    "signature_placeholder": "اكتب اسمك الكامل كتوقيع",
+    "enter_action": "إدخال السجل",
+    "confirm_action": "تأكيد السجل",
+    "submitting": "جارٍ المعالجة…",
+    "already_recorded": "تم تسجيل هذا الطلب من قبل.",
+    "academic_info_section": "المعلومات الأكاديمية (لتغيير التخصص)",
+    "step1_done": "الخطوة 1 مكتملة — تم إدخال السجل",
+    "entered_by_label": "أُدخل بواسطة"
+  },
+
+  "marks": {
+    "section_title": "الدرجات التي حصل عليها الطالب قبل الامتحان النهائي",
+    "to_be_filled_instructor": "يُعبأ من قِبل مدرّس المقرر",
+    "midterm": "درجة منتصف الفصل (30%)",
+    "participation": "درجة المشاركة والواجبات والاختبارات القصيرة (10%)",
+    "project": "درجة المشروع (20%)",
+    "submit": "تسليم الدرجات",
+    "submitting": "جارٍ تسليم الدرجات…",
+    "already_entered": "تم إدخال الدرجات من قِبل المدرّس مسبقاً."
+  },
+
+  "notifications": {
+    "title": "الإشعارات",
+    "bell_tooltip": "الإشعارات",
+    "mark_all_read": "تعليم الكل كمقروء",
+    "empty": "لا توجد إشعارات بعد.",
+    "just_now": "الآن",
+    "minutes_ago": "منذ {{count}} د",
+    "hours_ago": "منذ {{count}} س",
+    "days_ago": "منذ {{count}} ي"
+  },
+
+  "pdf": {
+    "download": "تنزيل PDF",
+    "downloading": "جارٍ التنزيل…",
+    "error_forbidden": "ليس لديك صلاحية لتنزيل هذا الملف.",
+    "error_not_found": "الملف غير متاح بعد.",
+    "error_generic": "فشل تنزيل PDF. يرجى المحاولة مجدداً."
   },
 
   "autocomplete": {

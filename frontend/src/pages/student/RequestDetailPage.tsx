@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { requestsApi } from '../../lib/requests'
 import { extractApiError } from '../../lib/errors'
 import RequestStatusBadge from '../../components/RequestStatusBadge'
+import ApprovalStepper from '../../components/ApprovalStepper'
+import DownloadPdfButton from '../../components/DownloadPdfButton'
 import type { RequestDetailOut } from '../../types/request'
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function toTitleCase(str: string) {
   return str.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
@@ -18,13 +18,17 @@ function formatValue(v: unknown): string {
   return String(v)
 }
 
-// ── Sub-components ────────────────────────────────────────────────────────────
+const FORM_TYPE_LABEL: Record<string, string> = {
+  add_drop: 'Add / Drop',
+  change_major: 'Change of Major',
+  incomplete_grade: 'Incomplete Grade Request',
+}
 
 function DetailsGrid({ details }: { details: Record<string, unknown> }) {
   const entries = Object.entries(details).filter(
     ([, v]) => v !== null && v !== undefined && v !== '',
   )
-  if (entries.length === 0) return null
+  if (!entries.length) return null
   return (
     <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3 text-sm">
       {entries.map(([k, v]) => (
@@ -36,61 +40,6 @@ function DetailsGrid({ details }: { details: Record<string, unknown> }) {
     </dl>
   )
 }
-
-function ApprovalTimeline({ approvals }: { approvals: RequestDetailOut['approvals'] }) {
-  const { t } = useTranslation()
-  if (!approvals?.length) {
-    return <p className="text-sm text-gray-400">{t('requests.no_approvals')}</p>
-  }
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm min-w-[460px]">
-        <thead>
-          <tr className="bg-gray-50 border-b border-gray-200">
-            <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
-              {t('requests.col_approver')}
-            </th>
-            <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
-              {t('requests.col_decision')}
-            </th>
-            <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
-              {t('requests.col_comment')}
-            </th>
-            <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
-              {t('requests.col_date')}
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-gray-100">
-          {approvals.map((a, i) => (
-            <tr key={i} className="hover:bg-gray-50">
-              <td className="px-4 py-2">
-                <span className="font-medium text-gray-900">{a.approver_name}</span>
-                <span className="ml-1.5 text-xs text-gray-400 capitalize">({a.approver_role})</span>
-              </td>
-              <td className="px-4 py-2">
-                <span
-                  className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold
-                    ${a.decision === 'approved' ? 'bg-green-50 text-green-700' :
-                      a.decision === 'rejected' ? 'bg-red-50 text-red-700' :
-                      'bg-gray-100 text-gray-600'}`}
-                >
-                  {a.decision}
-                </span>
-              </td>
-              <td className="px-4 py-2 text-gray-600">{a.comment ?? '—'}</td>
-              <td className="px-4 py-2 text-gray-500 text-xs">
-                {a.decided_at ? new Date(a.decided_at).toLocaleString() : '—'}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
-
-// ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function RequestDetailPage() {
   const { t } = useTranslation()
@@ -130,12 +79,6 @@ export default function RequestDetailPage() {
     )
   }
 
-  const formTypeLabel: Record<string, string> = {
-    add_drop: 'Add / Drop',
-    change_major: 'Change of Major',
-    incomplete_grade: 'Incomplete Grade Request',
-  }
-
   return (
     <div className="max-w-3xl space-y-6">
       {/* Header */}
@@ -145,13 +88,12 @@ export default function RequestDetailPage() {
         </button>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-bold text-gray-900">
-            {formTypeLabel[req.form_type] ?? req.form_type} — #{req.id}
+            {FORM_TYPE_LABEL[req.form_type] ?? req.form_type} — #{req.id}
           </h1>
           <RequestStatusBadge status={req.status} />
+          <DownloadPdfButton requestId={req.id} formType={req.form_type} status={req.status} />
         </div>
-        <p className="mt-1 text-sm text-gray-500 capitalize">
-          {req.semester} {req.academic_year}
-        </p>
+        <p className="mt-1 text-sm text-gray-500 capitalize">{req.semester} {req.academic_year}</p>
       </div>
 
       {/* Submitted fields */}
@@ -160,7 +102,7 @@ export default function RequestDetailPage() {
         <DetailsGrid details={req.details} />
       </section>
 
-      {/* Course entries (add_drop) */}
+      {/* Course entries */}
       {req.course_entries?.length > 0 && (
         <section className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
           <h2 className="text-sm font-semibold text-gray-700 px-5 py-4 border-b border-gray-100">
@@ -170,16 +112,14 @@ export default function RequestDetailPage() {
             <table className="w-full text-sm">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Action</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('forms.course_no')}</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('forms.course_title')}</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('forms.cr_hrs')}</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('forms.section')}</th>
+                  {['Action', t('forms.course_no'), t('forms.course_title'), t('forms.cr_hrs'), t('forms.section')].map((h) => (
+                    <th key={h} className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {req.course_entries.map((ce, i) => (
-                  <tr key={i} className="hover:bg-gray-50">
+                  <tr key={i} className="hover:bg-gray-50 transition-colors">
                     <td className="px-4 py-2">
                       <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold
                         ${ce.action === 'add' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
@@ -218,15 +158,19 @@ export default function RequestDetailPage() {
         )}
       </section>
 
-      {/* Approval timeline */}
-      <section className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
-        <h2 className="text-sm font-semibold text-gray-700 px-5 py-4 border-b border-gray-100">
-          {t('requests.approval_timeline')}
-        </h2>
-        <div className="p-5">
-          <ApprovalTimeline approvals={req.approvals} />
-        </div>
+      {/* Approval timeline stepper */}
+      <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-gray-700 mb-5">{t('requests.approval_timeline')}</h2>
+        <ApprovalStepper approvals={req.approvals ?? []} />
       </section>
+
+      {/* Recording info (if recorded) */}
+      {req.recording && Object.keys(req.recording).length > 0 && (
+        <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+          <h2 className="text-sm font-semibold text-gray-700 mb-4">{t('requests.recording_info')}</h2>
+          <DetailsGrid details={req.recording} />
+        </section>
+      )}
     </div>
   )
 }

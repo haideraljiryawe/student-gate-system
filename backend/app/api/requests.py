@@ -1,11 +1,13 @@
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_current_user, require_role
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.add_drop import AddDropDetail, CourseEntry
 from app.models.approval import Approval
@@ -25,17 +27,29 @@ from app.schemas.requests import (
     CreatedRequestOut,
     DecisionIn,
     IncompleteGradeRequestCreate,
-    RecordIn,
+    InstructorMarksIn,
+    RecordConfirmIn,
+    RecordEnterIn,
     RequestCreate,
     RequestDetailOut,
     RequestSummaryOut,
 )
 from app.services.request_rules import (
+    ensure_dean_for_faculty,
     validate_add_drop,
     validate_change_major_limit,
+    validate_change_major_routing,
     validate_incomplete_deadline,
+    resolve_course_dean_faculty,
 )
-from app.services.request_status import mark_approval, recompute_request_status
+from app.services.notifications import (
+    notify_decision,
+    notify_marks_entered,
+    notify_recorded,
+    notify_request_submitted,
+)
+from app.services.pdf_forms import generate_request_pdf
+from app.services.request_status import mark_approval, next_pending_approval, recompute_request_status
 
 router = APIRouter(prefix="/requests", tags=["requests"])
 
@@ -60,32 +74,166 @@ def load_request(db: Session, request_id: int) -> FormRequest:
     )
     if request is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Request not found")
+    request.approvals.sort(key=lambda approval: approval.sequence_order)
     return request
-
-
-def ensure_visible(request: FormRequest, user: User) -> None:
-    if user.role == UserRole.STUDENT and request.student.user_id == user.id:
-        return
-    if user.role == UserRole.REVIEWER and request.status in {RequestStatus.SUBMITTED, RequestStatus.UNDER_REVIEW}:
-        return
-    if user.role == UserRole.OFFICER and request.status == RequestStatus.APPROVED:
-        return
-    raise HTTPException(status.HTTP_403_FORBIDDEN, "Request is not visible to this user")
 
 
 def add_audit(db: Session, request: FormRequest, actor: User | None, action: str) -> None:
     db.add(AuditLog(request_id=request.id, actor_id=actor.id if actor else None, action=action))
 
 
-def approval_names_for(payload: RequestCreate, requires_dean_approval: bool = False) -> list[str]:
+def role_can_see_pending_step(request: FormRequest, user: User) -> bool:
+    pending = next_pending_approval(request)
+    if pending is None:
+        return False
+    if user.role != pending.approver_role:
+        return False
+    if user.role == UserRole.DEAN and pending.faculty != user.faculty:
+        return False
+    return True
+
+
+def ensure_visible(request: FormRequest, user: User) -> None:
+    if user.role == UserRole.STUDENT and request.student.user_id == user.id:
+        return
+    if user.role in {UserRole.ADVISOR, UserRole.DEAN} and request.status in {
+        RequestStatus.SUBMITTED,
+        RequestStatus.UNDER_REVIEW,
+    }:
+        if role_can_see_pending_step(request, user):
+            return
+    if user.role == UserRole.INSTRUCTOR and request.incomplete_grade_detail is not None:
+        if request.status in {RequestStatus.SUBMITTED, RequestStatus.UNDER_REVIEW}:
+            return
+    if user.role == UserRole.REGISTRAR and request.status == RequestStatus.APPROVED:
+        return
+    raise HTTPException(status.HTTP_403_FORBIDDEN, "Request is not visible to this user")
+
+
+def status_rank(value: RequestStatus) -> int:
+    ranks = {
+        RequestStatus.DRAFT: 0,
+        RequestStatus.SUBMITTED: 1,
+        RequestStatus.UNDER_REVIEW: 2,
+        RequestStatus.REJECTED: 2,
+        RequestStatus.APPROVED: 3,
+        RequestStatus.RECORDED: 4,
+    }
+    return ranks[value]
+
+
+def configured_pdf_min_status() -> RequestStatus:
+    try:
+        minimum = RequestStatus(settings.pdf_min_status)
+    except ValueError:
+        minimum = RequestStatus.APPROVED
+    if minimum not in {RequestStatus.APPROVED, RequestStatus.RECORDED}:
+        minimum = RequestStatus.APPROVED
+    return minimum
+
+
+def ensure_pdf_ready(request: FormRequest) -> None:
+    minimum = configured_pdf_min_status()
+    if status_rank(request.status) < status_rank(minimum):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"PDF generation is available only after the request reaches '{minimum.value}' status",
+        )
+
+
+def ensure_pdf_download_allowed(db: Session, request: FormRequest, user: User) -> None:
+    if user.role == UserRole.STUDENT and request.student.user_id == user.id:
+        return
+    if user.role == UserRole.REGISTRAR:
+        return
+    acted = db.scalar(
+        select(AuditLog.id).where(
+            AuditLog.request_id == request.id,
+            AuditLog.actor_id == user.id,
+            AuditLog.action.in_(["request_approved", "request_rejected"]),
+        )
+    )
+    if acted is not None:
+        return
+    raise HTTPException(status.HTTP_403_FORBIDDEN, "You are not allowed to download this request PDF")
+
+
+def add_approval(
+    db: Session,
+    *,
+    request_id: int,
+    approver_role: UserRole,
+    approver_name: str,
+    sequence_order: int,
+    step_key: str,
+    faculty: str | None = None,
+) -> None:
+    db.add(
+        Approval(
+            request_id=request_id,
+            approver_role=approver_role,
+            approver_name=approver_name,
+            sequence_order=sequence_order,
+            step_key=step_key,
+            faculty=faculty,
+            decision=ApprovalDecision.PENDING,
+        )
+    )
+
+
+def create_approval_route(db: Session, request: FormRequest, payload: RequestCreate, requires_dean: bool) -> None:
     if isinstance(payload, AddDropRequestCreate):
-        names = ["advisor"]
-        if requires_dean_approval:
-            names.append("dean")
-        return names
+        add_approval(
+            db,
+            request_id=request.id,
+            approver_role=UserRole.ADVISOR,
+            approver_name="Advisor",
+            sequence_order=1,
+            step_key="advisor",
+        )
+        if requires_dean:
+            faculty = request.student.faculty
+            ensure_dean_for_faculty(db, faculty)
+            add_approval(
+                db,
+                request_id=request.id,
+                approver_role=UserRole.DEAN,
+                approver_name=f"{faculty} Dean",
+                sequence_order=2,
+                step_key="dean",
+                faculty=faculty,
+            )
+        return
+
     if isinstance(payload, ChangeMajorRequestCreate):
-        return ["current-major dean", "new-major dean"]
-    return ["course instructor", "faculty dean"]
+        validate_change_major_routing(db, payload)
+        faculties = [payload.from_faculty.value]
+        if payload.to_faculty.value != payload.from_faculty.value:
+            faculties.append(payload.to_faculty.value)
+        for index, faculty in enumerate(faculties, start=1):
+            step_key = "current_major_dean" if index == 1 else "new_major_dean"
+            add_approval(
+                db,
+                request_id=request.id,
+                approver_role=UserRole.DEAN,
+                approver_name=f"{faculty} Dean",
+                sequence_order=index,
+                step_key=step_key,
+                faculty=faculty,
+            )
+        return
+
+    if isinstance(payload, IncompleteGradeRequestCreate):
+        faculty = resolve_course_dean_faculty(db, payload.course_no)
+        add_approval(
+            db,
+            request_id=request.id,
+            approver_role=UserRole.DEAN,
+            approver_name=f"{faculty} Dean",
+            sequence_order=1,
+            step_key="course_dean",
+            faculty=faculty,
+        )
 
 
 @router.post("", response_model=CreatedRequestOut)
@@ -96,6 +244,13 @@ def create_request(
 ) -> CreatedRequestOut:
     if current_user.student is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current user is not linked to a student profile")
+
+    if isinstance(payload, ChangeMajorRequestCreate):
+        validate_change_major_limit(db, current_user.student)
+        validate_change_major_routing(db, payload)
+    elif isinstance(payload, IncompleteGradeRequestCreate):
+        validate_incomplete_deadline(payload)
+        resolve_course_dean_faculty(db, payload.course_no)
 
     request = FormRequest(
         student_id=current_user.student.id,
@@ -116,29 +271,43 @@ def create_request(
                 total_credits_after=total_credits_after,
                 requires_dean_approval=requires_dean_approval,
                 is_visitor=payload.is_visitor,
+                student_signature=payload.student_signature,
             )
         )
         for entry in payload.course_entries:
             db.add(CourseEntry(request_id=request.id, **entry.model_dump()))
     elif isinstance(payload, ChangeMajorRequestCreate):
-        validate_change_major_limit(db, current_user.student)
-        db.add(ChangeMajorDetail(request_id=request.id, **payload.model_dump(exclude={"form_type", "semester", "academic_year", "attachments"})))
+        db.add(
+            ChangeMajorDetail(
+                request_id=request.id,
+                from_faculty=payload.from_faculty.value,
+                from_major=payload.from_major,
+                to_faculty=payload.to_faculty.value,
+                to_major=payload.to_major,
+                student_signature=payload.student_signature,
+            )
+        )
     elif isinstance(payload, IncompleteGradeRequestCreate):
-        validate_incomplete_deadline(payload)
-        db.add(IncompleteGradeDetail(request_id=request.id, **payload.model_dump(exclude={"form_type", "semester", "academic_year", "attachments", "submitted_at"})))
+        db.add(
+            IncompleteGradeDetail(
+                request_id=request.id,
+                course_no=payload.course_no,
+                course_title=payload.course_title,
+                section=payload.section,
+                reason=payload.reason,
+                student_signature=payload.student_signature,
+                instructor_marks_entered=False,
+            )
+        )
 
     for attachment in payload.attachments:
         db.add(Attachment(request_id=request.id, **attachment.model_dump()))
-    for name in approval_names_for(payload, requires_dean_approval):
-        db.add(
-            Approval(
-                request_id=request.id,
-                approver_role=UserRole.REVIEWER,
-                approver_name=name,
-                decision=ApprovalDecision.PENDING,
-            )
-        )
+    db.flush()
+    db.refresh(request, attribute_names=["student"])
+    create_approval_route(db, request, payload, requires_dean_approval)
     add_audit(db, request, current_user, "request_submitted")
+    db.flush()
+    notify_request_submitted(db, request)
     db.commit()
     db.refresh(request)
     return CreatedRequestOut(id=request.id, status=request.status)
@@ -149,16 +318,26 @@ def list_requests(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ) -> list[RequestSummaryOut]:
-    stmt = select(FormRequest).options(joinedload(FormRequest.student))
-    if current_user.role == UserRole.STUDENT:
-        if current_user.student is None:
-            return []
-        stmt = stmt.where(FormRequest.student_id == current_user.student.id)
-    elif current_user.role == UserRole.REVIEWER:
-        stmt = stmt.where(FormRequest.status.in_([RequestStatus.SUBMITTED, RequestStatus.UNDER_REVIEW]))
-    elif current_user.role == UserRole.OFFICER:
-        stmt = stmt.where(FormRequest.status == RequestStatus.APPROVED)
-    return [to_summary(request) for request in db.scalars(stmt).unique()]
+    requests = (
+        db.execute(
+            select(FormRequest).options(
+                joinedload(FormRequest.student),
+                joinedload(FormRequest.incomplete_grade_detail),
+                joinedload(FormRequest.approvals),
+            )
+        )
+        .unique()
+        .scalars()
+        .all()
+    )
+    visible = []
+    for request in requests:
+        try:
+            ensure_visible(request, current_user)
+        except HTTPException:
+            continue
+        visible.append(to_summary(request))
+    return visible
 
 
 @router.get("/{request_id}", response_model=RequestDetailOut)
@@ -172,11 +351,29 @@ def get_request_detail(
     return to_detail(request)
 
 
+@router.get("/{request_id}/pdf")
+def download_request_pdf(
+    request_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
+    request = load_request(db, request_id)
+    ensure_pdf_ready(request)
+    ensure_pdf_download_allowed(db, request, current_user)
+    pdf = generate_request_pdf(request)
+    filename = f"{request.form_type.value}_request_{request.id}.pdf"
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 @router.patch("/{request_id}/decision", response_model=RequestSummaryOut)
 def decide_request(
     request_id: int,
     payload: DecisionIn,
-    current_user: Annotated[User, Depends(require_role(UserRole.REVIEWER))],
+    current_user: Annotated[User, Depends(require_role(UserRole.ADVISOR, UserRole.DEAN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> RequestSummaryOut:
     if payload.decision not in {ApprovalDecision.APPROVED, ApprovalDecision.REJECTED}:
@@ -184,36 +381,123 @@ def decide_request(
     request = load_request(db, request_id)
     if request.status not in {RequestStatus.SUBMITTED, RequestStatus.UNDER_REVIEW}:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Only submitted or under-review requests can be decided")
-    approval = next((item for item in request.approvals if item.decision == ApprovalDecision.PENDING), None)
+    approval = next_pending_approval(request)
     if approval is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "No pending approval remains for this request")
+    if approval.approver_role != current_user.role:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This approval step is not assigned to your role")
+    if current_user.role == UserRole.DEAN and approval.faculty != current_user.faculty:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This approval step is not assigned to your faculty")
+
+    if request.incomplete_grade_detail is not None and current_user.role == UserRole.DEAN:
+        detail = request.incomplete_grade_detail
+        if not detail.instructor_marks_entered:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Instructor marks must be entered before dean decision")
+        if payload.decision == ApprovalDecision.APPROVED:
+            if payload.makeup_exam_datetime is None:
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, "makeup_exam_datetime is required for dean approval")
+            detail.makeup_exam_datetime = payload.makeup_exam_datetime
+    elif payload.makeup_exam_datetime is not None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "makeup_exam_datetime only applies to incomplete-grade dean approval")
 
     mark_approval(approval, decision=payload.decision, comment=payload.comment, signature=payload.signature)
     recompute_request_status(request)
     add_audit(db, request, current_user, f"request_{payload.decision.value}")
+    db.flush()
+    notify_decision(db, request, current_user, payload.decision)
     db.commit()
     db.refresh(request)
     return to_summary(request)
 
 
-@router.patch("/{request_id}/record", response_model=RequestSummaryOut)
-def record_request(
+@router.patch("/{request_id}/marks", response_model=RequestDetailOut)
+def enter_instructor_marks(
     request_id: int,
-    payload: RecordIn,
-    current_user: Annotated[User, Depends(require_role(UserRole.OFFICER))],
+    payload: InstructorMarksIn,
+    current_user: Annotated[User, Depends(require_role(UserRole.INSTRUCTOR))],
+    db: Annotated[Session, Depends(get_db)],
+) -> RequestDetailOut:
+    request = load_request(db, request_id)
+    if request.incomplete_grade_detail is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Marks can only be entered for incomplete-grade requests")
+    if request.status not in {RequestStatus.SUBMITTED, RequestStatus.UNDER_REVIEW}:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Marks can only be entered before final approval")
+
+    detail = request.incomplete_grade_detail
+    detail.midterm = payload.midterm
+    detail.participation = payload.participation
+    detail.project = payload.project
+    detail.instructor_marks_entered = True
+    detail.instructor_marks_entered_at = datetime.now(UTC)
+    add_audit(db, request, current_user, "instructor_marks_entered")
+    notify_marks_entered(db, request)
+    db.commit()
+    db.refresh(request)
+    return to_detail(load_request(db, request_id))
+
+
+@router.patch("/{request_id}/record/enter", response_model=RequestSummaryOut)
+def enter_record(
+    request_id: int,
+    payload: RecordEnterIn,
+    current_user: Annotated[User, Depends(require_role(UserRole.REGISTRAR))],
     db: Annotated[Session, Depends(get_db)],
 ) -> RequestSummaryOut:
     request = load_request(db, request_id)
     if request.status != RequestStatus.APPROVED:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Only approved requests can be recorded")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Only approved requests can be entered")
+    if request.entered_at is not None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Request has already been entered")
+
+    academic_fields = [
+        payload.cumulative_avg,
+        payload.high_school_avg,
+        payload.high_school_stream,
+        payload.year_obtained,
+        payload.total_passed_credits,
+    ]
+    if request.change_major_detail is None and any(value is not None for value in academic_fields):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Academic info can only be entered for change-major requests")
+    if request.change_major_detail is not None:
+        if any(value is None for value in academic_fields):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "All academic info fields are required for change-major entry")
+        detail = request.change_major_detail
+        detail.cumulative_avg = payload.cumulative_avg
+        detail.high_school_avg = payload.high_school_avg
+        detail.high_school_stream = payload.high_school_stream
+        detail.year_obtained = payload.year_obtained
+        detail.total_passed_credits = payload.total_passed_credits
+
+    request.entered_by_name = payload.entered_by_name
+    request.entered_signature = payload.signature
+    request.entered_at = payload.entered_at or datetime.now(UTC)
+    add_audit(db, request, current_user, "request_record_entered")
+    db.commit()
+    db.refresh(request)
+    return to_summary(request)
+
+
+@router.patch("/{request_id}/record/confirm", response_model=RequestSummaryOut)
+def confirm_record(
+    request_id: int,
+    payload: RecordConfirmIn,
+    current_user: Annotated[User, Depends(require_role(UserRole.REGISTRAR))],
+    db: Annotated[Session, Depends(get_db)],
+) -> RequestSummaryOut:
+    request = load_request(db, request_id)
+    if request.status != RequestStatus.APPROVED:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Only approved requests can be confirmed")
+    if request.entered_at is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Request must be entered before it can be confirmed")
+    if request.confirmed_at is not None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Request has already been confirmed")
+
+    request.confirmed_by_name = payload.confirmed_by_name
+    request.confirmed_signature = payload.signature
+    request.confirmed_at = payload.confirmed_at or datetime.now(UTC)
     request.status = RequestStatus.RECORDED
-    recorded_at = payload.recorded_at or datetime.now(UTC)
-    add_audit(
-        db,
-        request,
-        current_user,
-        f"request_recorded by {payload.officer_name} at {recorded_at.isoformat()} signature={payload.signature}",
-    )
+    add_audit(db, request, current_user, "request_record_confirmed")
+    notify_recorded(db, request)
     db.commit()
     db.refresh(request)
     return to_summary(request)
@@ -230,6 +514,10 @@ def to_summary(request: FormRequest) -> RequestSummaryOut:
     )
 
 
+def format_decimal(value: Decimal | None) -> str | None:
+    return str(value) if value is not None else None
+
+
 def to_detail(request: FormRequest) -> RequestDetailOut:
     details: dict = {}
     if request.add_drop_detail is not None:
@@ -237,6 +525,7 @@ def to_detail(request: FormRequest) -> RequestDetailOut:
             "total_credits_after": request.add_drop_detail.total_credits_after,
             "requires_dean_approval": request.add_drop_detail.requires_dean_approval,
             "is_visitor": request.add_drop_detail.is_visitor,
+            "student_signature": request.add_drop_detail.student_signature,
         }
     elif request.change_major_detail is not None:
         detail = request.change_major_detail
@@ -245,8 +534,9 @@ def to_detail(request: FormRequest) -> RequestDetailOut:
             "from_major": detail.from_major,
             "to_faculty": detail.to_faculty,
             "to_major": detail.to_major,
-            "cumulative_avg": str(detail.cumulative_avg) if detail.cumulative_avg is not None else None,
-            "high_school_avg": str(detail.high_school_avg) if detail.high_school_avg is not None else None,
+            "student_signature": detail.student_signature,
+            "cumulative_avg": format_decimal(detail.cumulative_avg),
+            "high_school_avg": format_decimal(detail.high_school_avg),
             "high_school_stream": detail.high_school_stream,
             "year_obtained": detail.year_obtained,
             "total_passed_credits": detail.total_passed_credits,
@@ -258,25 +548,37 @@ def to_detail(request: FormRequest) -> RequestDetailOut:
             "course_title": detail.course_title,
             "section": detail.section,
             "reason": detail.reason,
-            "midterm": str(detail.midterm) if detail.midterm is not None else None,
-            "participation": str(detail.participation) if detail.participation is not None else None,
-            "project": str(detail.project) if detail.project is not None else None,
+            "student_signature": detail.student_signature,
+            "midterm": format_decimal(detail.midterm),
+            "participation": format_decimal(detail.participation),
+            "project": format_decimal(detail.project),
+            "instructor_marks_entered": detail.instructor_marks_entered,
+            "instructor_marks_entered_at": detail.instructor_marks_entered_at,
             "makeup_exam_datetime": detail.makeup_exam_datetime,
         }
     return RequestDetailOut(
         **to_summary(request).model_dump(),
         details=details,
+        recording={
+            "entered_by_name": request.entered_by_name,
+            "entered_at": request.entered_at,
+            "confirmed_by_name": request.confirmed_by_name,
+            "confirmed_at": request.confirmed_at,
+        },
         course_entries=[CourseEntryOut(**entry.__dict__) for entry in request.course_entries],
         attachments=[AttachmentOut(**attachment.__dict__) for attachment in request.attachments],
         approvals=[
             ApprovalOut(
                 approver_role=approval.approver_role.value,
                 approver_name=approval.approver_name,
+                sequence_order=approval.sequence_order,
+                step_key=approval.step_key,
+                faculty=approval.faculty,
                 decision=approval.decision,
                 comment=approval.comment,
                 signature=approval.signature,
                 decided_at=approval.decided_at,
             )
-            for approval in request.approvals
+            for approval in sorted(request.approvals, key=lambda item: item.sequence_order)
         ],
     )

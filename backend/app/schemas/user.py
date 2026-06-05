@@ -15,4 +15,5 @@ class UserProfile(BaseModel):
     name: str
     email: str
     role: UserRole
+    faculty: str | None = None
     student: StudentProfile | None = None

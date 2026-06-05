@@ -41,11 +41,11 @@ def seed_courses(db_session: Session) -> None:
                 course_no="BUS210",
                 title="Business Analytics",
                 cr_hrs=3,
-                faculty="Business",
+                faculty="Other",
                 department="Management",
                 prerequisites=None,
                 description="Analytics for decision making.",
-                is_active=True,
+                is_active=False,
             ),
             Course(
                 course_no="SE401",
@@ -88,7 +88,7 @@ def test_filter_by_faculty(client: TestClient, db_session: Session) -> None:
     seed_courses(db_session)
     token = login(client)
 
-    response = client.get("/courses?faculty=Business", headers=auth(token))
+    response = client.get("/courses?faculty=Other&include_inactive=true", headers=auth(token))
 
     assert response.status_code == 200
     body = response.json()
@@ -103,12 +103,33 @@ def test_pagination(client: TestClient, db_session: Session) -> None:
     first_page = client.get("/courses?page=1&page_size=2", headers=auth(token)).json()
     second_page = client.get("/courses?page=2&page_size=2", headers=auth(token)).json()
 
-    assert first_page["total"] == 4
+    assert first_page["total"] == 3
     assert first_page["page"] == 1
     assert len(first_page["items"]) == 2
     assert second_page["page"] == 2
-    assert len(second_page["items"]) == 2
-    assert first_page["items"][0]["course_no"] == "BUS210"
+    assert len(second_page["items"]) == 1
+    assert first_page["items"][0]["course_no"] == "SE301"
+
+
+def test_courses_hide_inactive_by_default(client: TestClient, db_session: Session) -> None:
+    seed_courses(db_session)
+    token = login(client)
+
+    response = client.get("/courses?q=business", headers=auth(token))
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 0
+
+
+def test_courses_include_inactive_when_requested(client: TestClient, db_session: Session) -> None:
+    seed_courses(db_session)
+    token = login(client)
+
+    response = client.get("/courses?q=business&include_inactive=true", headers=auth(token))
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert response.json()["items"][0]["is_active"] is False
 
 
 def test_unknown_course_no_returns_404(client: TestClient, db_session: Session) -> None:

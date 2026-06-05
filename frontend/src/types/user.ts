@@ -1,4 +1,5 @@
-export type Role = 'student' | 'reviewer' | 'officer'
+export type Role = 'student' | 'advisor' | 'instructor' | 'dean' | 'registrar'
+export type Faculty = 'IT' | 'Engineering'
 
 export interface StudentDetails {
   univ_id: string
@@ -12,6 +13,6 @@ export interface UserProfile {
   name: string
   email: string
   role: Role
-  /** Present only when role === 'student' */
+  faculty?: string | null
   student?: StudentDetails
 }

@@ -6,10 +6,12 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.add_drop import CourseEntry
+from app.models.course import Course
 from app.models.enums import CourseAction, FormType, RequestStatus, Semester
 from app.models.form_request import FormRequest
 from app.models.student import Student
-from app.schemas.requests import AddDropRequestCreate, IncompleteGradeRequestCreate
+from app.models.user import User
+from app.schemas.requests import AddDropRequestCreate, ChangeMajorRequestCreate, IncompleteGradeRequestCreate
 
 
 def compute_total_credits_after(current_credits: int, entries: list[CourseEntry] | list) -> int:
@@ -28,10 +30,7 @@ def compute_total_credits_after(current_credits: int, entries: list[CourseEntry]
 
 def validate_add_drop(student: Student, payload: AddDropRequestCreate) -> tuple[int, bool]:
     total = compute_total_credits_after(payload.current_credits, payload.course_entries)
-    min_credits, max_credits = (3, 9) if payload.semester == Semester.SUMMER else (12, 18)
-    requires_dean = total < min_credits or total > max_credits
-    if student.is_special_study and total > 12:
-        requires_dean = True
+    requires_dean = total < 12
     return total, requires_dean
 
 
@@ -48,6 +47,31 @@ def validate_change_major_limit(db: Session, student: Student) -> None:
             status.HTTP_400_BAD_REQUEST,
             "Students may not have more than 3 approved or recorded change-major requests",
         )
+
+
+def ensure_dean_for_faculty(db: Session, faculty: str) -> User:
+    from app.models.enums import UserRole
+
+    dean = db.scalar(select(User).where(User.role == UserRole.DEAN, User.faculty == faculty))
+    if dean is None:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"No dean found for faculty '{faculty}'",
+        )
+    return dean
+
+
+def validate_change_major_routing(db: Session, payload: ChangeMajorRequestCreate) -> None:
+    ensure_dean_for_faculty(db, payload.from_faculty.value)
+    ensure_dean_for_faculty(db, payload.to_faculty.value)
+
+
+def resolve_course_dean_faculty(db: Session, course_no: str) -> str:
+    course = db.scalar(select(Course).where(func.lower(Course.course_no) == course_no.lower()))
+    if course is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Course '{course_no}' was not found in the catalog")
+    ensure_dean_for_faculty(db, course.faculty)
+    return course.faculty
 
 
 def validate_incomplete_deadline(payload: IncompleteGradeRequestCreate) -> None:

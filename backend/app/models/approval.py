@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String, Text
+from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -25,6 +25,9 @@ class Approval(Base):
         nullable=False,
     )
     approver_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    sequence_order: Mapped[int] = mapped_column(Integer, server_default="1", nullable=False)
+    step_key: Mapped[str | None] = mapped_column(String(64), index=True)
+    faculty: Mapped[str | None] = mapped_column(String(255), index=True)
     decision: Mapped[ApprovalDecision] = mapped_column(
         Enum(
             ApprovalDecision,

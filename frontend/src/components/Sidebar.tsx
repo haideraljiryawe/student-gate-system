@@ -16,12 +16,20 @@ const roleNav: Record<Role, NavItem[]> = {
     { labelKey: 'nav.my_requests', to: '/student/requests' },
     COURSE_GUIDE,
   ],
-  reviewer: [
-    { labelKey: 'nav.pending_reviews', to: '/reviewer' },
+  advisor: [
+    { labelKey: 'nav.pending_approvals', to: '/advisor' },
     COURSE_GUIDE,
   ],
-  officer: [
-    { labelKey: 'nav.records_queue', to: '/officer' },
+  instructor: [
+    { labelKey: 'nav.mark_entry', to: '/instructor' },
+    COURSE_GUIDE,
+  ],
+  dean: [
+    { labelKey: 'nav.dean_approvals', to: '/dean' },
+    COURSE_GUIDE,
+  ],
+  registrar: [
+    { labelKey: 'nav.records_queue', to: '/registrar' },
     COURSE_GUIDE,
   ],
 }
@@ -32,10 +40,9 @@ export default function Sidebar() {
 
   if (!user) return null
 
-  const items = roleNav[user.role]
+  const items = roleNav[user.role] ?? [COURSE_GUIDE]
 
   return (
-    // border-e is the logical (RTL-aware) equivalent of border-r
     <aside className="w-56 flex-shrink-0 bg-white border-e border-gray-200 flex flex-col py-4 shadow-sm">
       <nav className="flex flex-col gap-0.5 px-2">
         {items.map(({ labelKey, to }) => (

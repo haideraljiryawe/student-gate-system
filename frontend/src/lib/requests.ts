@@ -3,7 +3,9 @@ import type {
   CreatedRequestOut,
   CreateRequestPayload,
   DecisionIn,
-  RecordIn,
+  InstructorMarksIn,
+  RecordEnterIn,
+  RecordConfirmIn,
   RequestDetailOut,
   RequestSummaryOut,
 } from '../types/request'
@@ -19,12 +21,14 @@ export const requestsApi = {
     apiClient.post<CreatedRequestOut>('/requests', payload).then((r) => r.data),
 
   decide: (id: number, body: DecisionIn): Promise<RequestSummaryOut> =>
-    apiClient
-      .patch<RequestSummaryOut>(`/requests/${id}/decision`, body)
-      .then((r) => r.data),
+    apiClient.patch<RequestSummaryOut>(`/requests/${id}/decision`, body).then((r) => r.data),
 
-  record: (id: number, body: RecordIn): Promise<RequestSummaryOut> =>
-    apiClient
-      .patch<RequestSummaryOut>(`/requests/${id}/record`, body)
-      .then((r) => r.data),
+  enterMarks: (id: number, body: InstructorMarksIn): Promise<RequestDetailOut> =>
+    apiClient.patch<RequestDetailOut>(`/requests/${id}/marks`, body).then((r) => r.data),
+
+  recordEnter: (id: number, body: RecordEnterIn): Promise<RequestSummaryOut> =>
+    apiClient.patch<RequestSummaryOut>(`/requests/${id}/record/enter`, body).then((r) => r.data),
+
+  recordConfirm: (id: number, body: RecordConfirmIn): Promise<RequestSummaryOut> =>
+    apiClient.patch<RequestSummaryOut>(`/requests/${id}/record/confirm`, body).then((r) => r.data),
 }

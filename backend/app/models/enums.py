@@ -3,8 +3,15 @@ from enum import StrEnum
 
 class UserRole(StrEnum):
     STUDENT = "student"
-    REVIEWER = "reviewer"
-    OFFICER = "officer"
+    ADVISOR = "advisor"
+    INSTRUCTOR = "instructor"
+    DEAN = "dean"
+    REGISTRAR = "registrar"
+
+
+class Faculty(StrEnum):
+    IT = "IT"
+    ENGINEERING = "Engineering"
 
 
 class FormType(StrEnum):

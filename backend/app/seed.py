@@ -16,19 +16,23 @@ def get_or_create_user(
     name: str,
     email: str,
     role: UserRole,
+    faculty: str | None = None,
 ) -> User:
     user = db.scalar(select(User).where(User.email == email))
-    if user is not None:
-        return user
-
-    user = User(
-        name=name,
-        email=email,
-        password_hash=hash_password(DEFAULT_PASSWORD),
-        role=role,
-    )
-    db.add(user)
-    db.flush()
+    if user is None:
+        user = User(
+            name=name,
+            email=email,
+            password_hash=hash_password(DEFAULT_PASSWORD),
+            role=role,
+            faculty=faculty,
+        )
+        db.add(user)
+        db.flush()
+    else:
+        user.name = name
+        user.role = role
+        user.faculty = faculty
     return user
 
 
@@ -43,15 +47,35 @@ def seed() -> None:
         )
         get_or_create_user(
             db,
-            name="Reviewer User",
-            email="reviewer@aum.local",
-            role=UserRole.REVIEWER,
+            name="Advisor User",
+            email="advisor@aum.local",
+            role=UserRole.ADVISOR,
         )
         get_or_create_user(
             db,
-            name="Officer User",
-            email="officer@aum.local",
-            role=UserRole.OFFICER,
+            name="Instructor User",
+            email="instructor@aum.local",
+            role=UserRole.INSTRUCTOR,
+        )
+        get_or_create_user(
+            db,
+            name="IT Dean",
+            email="ITdean@aum.local",
+            role=UserRole.DEAN,
+            faculty="IT",
+        )
+        get_or_create_user(
+            db,
+            name="Engineering Dean",
+            email="ENGdean@aum.local",
+            role=UserRole.DEAN,
+            faculty="Engineering",
+        )
+        get_or_create_user(
+            db,
+            name="Registrar User",
+            email="registrar@aum.local",
+            role=UserRole.REGISTRAR,
         )
 
         student = db.scalar(select(Student).where(Student.user_id == student_user.id))
@@ -60,7 +84,7 @@ def seed() -> None:
                 Student(
                     user_id=student_user.id,
                     univ_id="20210001",
-                    faculty="Engineering",
+                    faculty="IT",
                     major="Software Engineering",
                     mobile="0790000000",
                     is_special_study=False,
