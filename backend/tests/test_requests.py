@@ -404,3 +404,121 @@ def test_rbac_student_cannot_approve_advisor_cannot_record_and_registrar_cannot_
     assert student_approve.status_code == 403
     assert advisor_record.status_code == 403
     assert registrar_marks.status_code == 403
+
+
+def test_approver_in_chain_sees_full_detail_with_student_info(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    advisor_token = login(client, "advisor@aum.local")
+    request_id = create_request(client, student_token, add_drop_payload())
+
+    response = client.get(f"/requests/{request_id}", headers=auth(advisor_token))
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["student"] == {
+        "univ_id": "20210001",
+        "full_name": "Student User",
+        "faculty": "IT",
+        "major": "Software Engineering",
+        "mobile": "0790000000",
+    }
+    assert body["details"]["total_credits_after"] == 15
+    assert body["course_entries"][0]["course_no"] == "140101"
+    assert body["approvals"][0]["approver_role"] == "advisor"
+
+
+def test_owning_student_sees_own_request_full_detail(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    request_id = create_request(client, student_token, change_major_payload())
+
+    response = client.get(f"/requests/{request_id}", headers=auth(student_token))
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["student"]["univ_id"] == "20210001"
+    assert body["student"]["full_name"] == "Student User"
+    assert body["details"]["from_faculty"] == "IT"
+    assert body["details"]["to_faculty"] == "Engineering"
+    assert [approval["faculty"] for approval in body["approvals"]] == ["IT", "Engineering"]
+
+
+def test_student_cannot_fetch_another_students_request(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    other_student_token = login(client, "special@aum.local")
+    request_id = create_request(client, student_token, add_drop_payload())
+
+    response = client.get(f"/requests/{request_id}", headers=auth(other_student_token))
+
+    assert response.status_code == 403
+
+
+def test_registrar_can_view_any_request_full_detail(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    registrar_token = login(client, "registrar@aum.local")
+    request_id = create_request(client, student_token, incomplete_payload())
+
+    response = client.get(f"/requests/{request_id}", headers=auth(registrar_token))
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["student"]["univ_id"] == "20210001"
+    assert body["details"]["course_no"] == "440101"
+    assert body["attachments"][0]["filename"] == "medical.pdf"
+
+
+def test_unrouted_dean_cannot_view_request_detail(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    eng_dean_token = login(client, "ENGdean@aum.local")
+    request_id = create_request(client, student_token, add_drop_payload(current_credits=12, add_credits=0, drop_credits=3))
+
+    response = client.get(f"/requests/{request_id}", headers=auth(eng_dean_token))
+
+    assert response.status_code == 403
+
+
+def test_registrar_history_search_returns_student_history_newest_first_with_recorded_marker(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    advisor_token = login(client, "advisor@aum.local")
+    registrar_token = login(client, "registrar@aum.local")
+    first_id = create_request(client, student_token, add_drop_payload())
+    second_id = create_request(client, student_token, add_drop_payload(current_credits=12, add_credits=0, drop_credits=3))
+    decide(client, advisor_token, first_id)
+    enter = client.patch(
+        f"/requests/{first_id}/record/enter",
+        json={"entered_by_name": "Registrar User", "signature": "entered-signature"},
+        headers=auth(registrar_token),
+    )
+    confirm = client.patch(
+        f"/requests/{first_id}/record/confirm",
+        json={"confirmed_by_name": "Registrar User", "signature": "confirmed-signature"},
+        headers=auth(registrar_token),
+    )
+
+    response = client.get("/requests/history?univ_id=20210001", headers=auth(registrar_token))
+    missing = client.get("/requests/history?univ_id=NO-SUCH-ID", headers=auth(registrar_token))
+
+    assert enter.status_code == 200
+    assert confirm.status_code == 200
+    assert response.status_code == 200
+    body = response.json()
+    assert [item["id"] for item in body] == [second_id, first_id]
+    assert body[0]["status"] == "submitted"
+    assert body[0]["is_recorded"] is False
+    assert body[0]["recorded_at"] is None
+    assert body[1]["status"] == "recorded"
+    assert body[1]["is_recorded"] is True
+    assert body[1]["recorded_at"] is not None
+    assert body[1]["submitted_at"] is not None
+    assert missing.status_code == 200
+    assert missing.json() == []
+
+
+def test_non_registrar_roles_get_403_on_history_endpoint(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    advisor_token = login(client, "advisor@aum.local")
+
+    student_response = client.get("/requests/history?univ_id=20210001", headers=auth(student_token))
+    advisor_response = client.get("/requests/history?univ_id=20210001", headers=auth(advisor_token))
+
+    assert student_response.status_code == 403
+    assert advisor_response.status_code == 403

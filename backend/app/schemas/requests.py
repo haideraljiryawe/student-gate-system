@@ -125,6 +125,14 @@ class AttachmentOut(BaseModel):
     size: int
 
 
+class RequestStudentOut(BaseModel):
+    univ_id: str
+    full_name: str
+    faculty: str
+    major: str
+    mobile: str | None
+
+
 class ApprovalOut(BaseModel):
     approver_role: str
     approver_name: str
@@ -146,7 +154,19 @@ class RequestSummaryOut(BaseModel):
     student_id: int
 
 
+class RequestHistoryOut(BaseModel):
+    id: int
+    form_type: FormType
+    semester: Semester
+    academic_year: str
+    status: RequestStatus
+    submitted_at: datetime
+    recorded_at: datetime | None
+    is_recorded: bool
+
+
 class RequestDetailOut(RequestSummaryOut):
+    student: RequestStudentOut
     details: dict
     recording: dict
     course_entries: list[CourseEntryOut] = Field(default_factory=list)

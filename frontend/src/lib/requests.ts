@@ -7,6 +7,7 @@ import type {
   RecordEnterIn,
   RecordConfirmIn,
   RequestDetailOut,
+  RequestHistoryOut,
   RequestSummaryOut,
 } from '../types/request'
 
@@ -16,6 +17,11 @@ export const requestsApi = {
 
   get: (id: number): Promise<RequestDetailOut> =>
     apiClient.get<RequestDetailOut>(`/requests/${id}`).then((r) => r.data),
+
+  history: (univId: string): Promise<RequestHistoryOut[]> =>
+    apiClient
+      .get<RequestHistoryOut[]>('/requests/history', { params: { univ_id: univId } })
+      .then((r) => r.data),
 
   create: (payload: CreateRequestPayload): Promise<CreatedRequestOut> =>
     apiClient.post<CreatedRequestOut>('/requests', payload).then((r) => r.data),

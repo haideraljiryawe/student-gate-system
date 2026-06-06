@@ -29,6 +29,7 @@ import DeanReviewPage from './pages/dean/DeanReviewPage'
 // Registrar pages
 import RegistrarDashboard from './pages/registrar/RegistrarDashboard'
 import RegistrarRecordDetailPage from './pages/registrar/RecordDetailPage'
+import RegistrarHistoryPage from './pages/registrar/HistoryPage'
 
 // Shared pages (all roles)
 import CourseGuidePage from './pages/CourseGuidePage'
@@ -85,6 +86,7 @@ function App() {
 
             {/* ── Registrar ────────────────────────────────────────────── */}
             <Route path="/registrar" element={<RoleRoute roles={['registrar']}><RegistrarDashboard /></RoleRoute>} />
+            <Route path="/registrar/history" element={<RoleRoute roles={['registrar']}><RegistrarHistoryPage /></RoleRoute>} />
             <Route path="/registrar/:id" element={<RoleRoute roles={['registrar']}><RegistrarRecordDetailPage /></RoleRoute>} />
 
             {/* ── Shared — all authenticated roles ──────────────────────── */}

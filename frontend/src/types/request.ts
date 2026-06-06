@@ -46,6 +46,15 @@ export interface CourseEntryOut {
   section: string | null
 }
 
+/** Student info embedded in RequestDetailOut — from RequestStudentOut schema. */
+export interface RequestStudentOut {
+  univ_id: string
+  full_name: string
+  faculty: string
+  major: string
+  mobile: string | null
+}
+
 // ── Request create payloads ───────────────────────────────────────────────────
 
 export interface AddDropRequestCreate {
@@ -124,11 +133,24 @@ export interface RequestDetailOut {
   academic_year: string
   status: RequestStatus
   student_id: number
+  student: RequestStudentOut
   details: Record<string, unknown>
   recording: Record<string, unknown>
   course_entries: CourseEntryOut[]
   attachments: AttachmentOut[]
   approvals: ApprovalOut[]
+}
+
+/** Returned by GET /requests/history?univ_id= */
+export interface RequestHistoryOut {
+  id: number
+  form_type: FormType
+  semester: Semester
+  academic_year: string
+  status: RequestStatus
+  submitted_at: string
+  recorded_at: string | null
+  is_recorded: boolean
 }
 
 // ── Action payloads ───────────────────────────────────────────────────────────

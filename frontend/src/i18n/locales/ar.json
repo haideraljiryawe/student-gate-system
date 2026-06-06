@@ -9,6 +9,7 @@
     "mark_entry": "إدخال الدرجات",
     "dean_approvals": "موافقات العميد",
     "records_queue": "قائمة انتظار السجلات",
+    "student_history": "سجل الطالب",
     "course_guide": "دليل المقررات"
   },
 
@@ -227,6 +228,33 @@
     "already_entered": "تم إدخال الدرجات من قِبل المدرّس مسبقاً."
   },
 
+  "student_panel": {
+    "title": "بيانات الطالب",
+    "univ_id": "الرقم الجامعي",
+    "full_name": "الاسم الكامل",
+    "faculty": "الكلية",
+    "major": "التخصص",
+    "mobile": "رقم الجوال"
+  },
+
+  "history": {
+    "title": "سجل طلبات الطالب",
+    "search_label": "الرقم الجامعي للطالب",
+    "search_placeholder": "أدخل الرقم الجامعي (مثال: 2021001)",
+    "search_button": "بحث",
+    "searching": "جارٍ البحث…",
+    "no_results": "لم يُعثر على طلبات لهذا الرقم الجامعي.",
+    "results_for": "نتائج البحث عن",
+    "result_count": "{{count}} طلب(ات)",
+    "col_form": "النموذج / الفترة",
+    "col_status": "الحالة",
+    "col_submitted": "تاريخ التقديم",
+    "col_recorded": "تاريخ التسجيل",
+    "recorded_badge": "مُسجَّل",
+    "not_recorded": "لم يُسجَّل بعد",
+    "view": "عرض"
+  },
+
   "notifications": {
     "title": "الإشعارات",
     "bell_tooltip": "الإشعارات",
@@ -241,6 +269,7 @@
   "pdf": {
     "download": "تنزيل PDF",
     "downloading": "جارٍ التنزيل…",
+    "available_after_recording": "متاح بعد التسجيل",
     "error_forbidden": "ليس لديك صلاحية لتنزيل هذا الملف.",
     "error_not_found": "الملف غير متاح بعد.",
     "error_generic": "فشل تنزيل PDF. يرجى المحاولة مجدداً."

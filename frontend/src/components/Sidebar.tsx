@@ -30,6 +30,7 @@ const roleNav: Record<Role, NavItem[]> = {
   ],
   registrar: [
     { labelKey: 'nav.records_queue', to: '/registrar' },
+    { labelKey: 'nav.student_history', to: '/registrar/history' },
     COURSE_GUIDE,
   ],
 }

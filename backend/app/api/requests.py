@@ -17,6 +17,7 @@ from app.models.change_major import ChangeMajorDetail
 from app.models.enums import ApprovalDecision, FormType, RequestStatus, UserRole
 from app.models.form_request import FormRequest
 from app.models.incomplete_grade import IncompleteGradeDetail
+from app.models.student import Student
 from app.models.user import User
 from app.schemas.requests import (
     AddDropRequestCreate,
@@ -32,6 +33,8 @@ from app.schemas.requests import (
     RecordEnterIn,
     RequestCreate,
     RequestDetailOut,
+    RequestHistoryOut,
+    RequestStudentOut,
     RequestSummaryOut,
 )
 from app.services.request_rules import (
@@ -60,7 +63,7 @@ def load_request(db: Session, request_id: int) -> FormRequest:
             select(FormRequest)
             .where(FormRequest.id == request_id)
             .options(
-                joinedload(FormRequest.student),
+                joinedload(FormRequest.student).joinedload(Student.user),
                 joinedload(FormRequest.add_drop_detail),
                 joinedload(FormRequest.course_entries),
                 joinedload(FormRequest.change_major_detail),
@@ -93,7 +96,19 @@ def role_can_see_pending_step(request: FormRequest, user: User) -> bool:
     return True
 
 
-def ensure_visible(request: FormRequest, user: User) -> None:
+def user_is_in_approval_chain(request: FormRequest, user: User) -> bool:
+    if user.role == UserRole.INSTRUCTOR and request.incomplete_grade_detail is not None:
+        return True
+    for approval in request.approvals:
+        if approval.approver_role != user.role:
+            continue
+        if user.role == UserRole.DEAN and approval.faculty != user.faculty:
+            continue
+        return True
+    return False
+
+
+def ensure_queue_visible(request: FormRequest, user: User) -> None:
     if user.role == UserRole.STUDENT and request.student.user_id == user.id:
         return
     if user.role in {UserRole.ADVISOR, UserRole.DEAN} and request.status in {
@@ -106,6 +121,16 @@ def ensure_visible(request: FormRequest, user: User) -> None:
         if request.status in {RequestStatus.SUBMITTED, RequestStatus.UNDER_REVIEW}:
             return
     if user.role == UserRole.REGISTRAR and request.status == RequestStatus.APPROVED:
+        return
+    raise HTTPException(status.HTTP_403_FORBIDDEN, "Request is not visible to this user")
+
+
+def ensure_detail_visible(request: FormRequest, user: User) -> None:
+    if user.role == UserRole.STUDENT and request.student.user_id == user.id:
+        return
+    if user.role == UserRole.REGISTRAR:
+        return
+    if user_is_in_approval_chain(request, user):
         return
     raise HTTPException(status.HTTP_403_FORBIDDEN, "Request is not visible to this user")
 
@@ -145,6 +170,11 @@ def ensure_pdf_download_allowed(db: Session, request: FormRequest, user: User) -
     if user.role == UserRole.STUDENT and request.student.user_id == user.id:
         return
     if user.role == UserRole.REGISTRAR:
+        if request.status != RequestStatus.RECORDED:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "PDF available only after the request is recorded",
+            )
         return
     acted = db.scalar(
         select(AuditLog.id).where(
@@ -333,11 +363,41 @@ def list_requests(
     visible = []
     for request in requests:
         try:
-            ensure_visible(request, current_user)
+            ensure_queue_visible(request, current_user)
         except HTTPException:
             continue
         visible.append(to_summary(request))
     return visible
+
+
+@router.get("/history", response_model=list[RequestHistoryOut])
+def get_student_request_history(
+    univ_id: str,
+    current_user: Annotated[User, Depends(require_role(UserRole.REGISTRAR))],
+    db: Annotated[Session, Depends(get_db)],
+) -> list[RequestHistoryOut]:
+    del current_user
+    student = db.scalar(select(Student).where(Student.univ_id == univ_id))
+    if student is None:
+        return []
+    requests = db.scalars(
+        select(FormRequest)
+        .where(FormRequest.student_id == student.id)
+        .order_by(FormRequest.created_at.desc(), FormRequest.id.desc())
+    ).all()
+    return [
+        RequestHistoryOut(
+            id=request.id,
+            form_type=request.form_type,
+            semester=request.semester,
+            academic_year=request.academic_year,
+            status=request.status,
+            submitted_at=request.created_at,
+            recorded_at=request.confirmed_at if request.status == RequestStatus.RECORDED else None,
+            is_recorded=request.status == RequestStatus.RECORDED,
+        )
+        for request in requests
+    ]
 
 
 @router.get("/{request_id}", response_model=RequestDetailOut)
@@ -347,7 +407,7 @@ def get_request_detail(
     db: Annotated[Session, Depends(get_db)],
 ) -> RequestDetailOut:
     request = load_request(db, request_id)
-    ensure_visible(request, current_user)
+    ensure_detail_visible(request, current_user)
     return to_detail(request)
 
 
@@ -558,6 +618,13 @@ def to_detail(request: FormRequest) -> RequestDetailOut:
         }
     return RequestDetailOut(
         **to_summary(request).model_dump(),
+        student=RequestStudentOut(
+            univ_id=request.student.univ_id,
+            full_name=request.student.user.name,
+            faculty=request.student.faculty,
+            major=request.student.major,
+            mobile=request.student.mobile,
+        ),
         details=details,
         recording={
             "entered_by_name": request.entered_by_name,

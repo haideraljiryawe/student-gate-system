@@ -9,6 +9,7 @@
     "mark_entry": "Mark Entry",
     "dean_approvals": "Dean Approvals",
     "records_queue": "Records Queue",
+    "student_history": "Student History",
     "course_guide": "Course Guide"
   },
 
@@ -227,6 +228,33 @@
     "already_entered": "Marks have already been entered by the instructor."
   },
 
+  "student_panel": {
+    "title": "Student Information",
+    "univ_id": "Student Univ. ID",
+    "full_name": "Full Name",
+    "faculty": "Faculty",
+    "major": "Major",
+    "mobile": "Mobile #"
+  },
+
+  "history": {
+    "title": "Student Request History",
+    "search_label": "Student University ID",
+    "search_placeholder": "Enter university ID (e.g. 2021001)",
+    "search_button": "Search",
+    "searching": "Searching…",
+    "no_results": "No requests found for this student ID.",
+    "results_for": "Results for",
+    "result_count": "{{count}} request(s)",
+    "col_form": "Form / Period",
+    "col_status": "Status",
+    "col_submitted": "Submitted",
+    "col_recorded": "Recorded",
+    "recorded_badge": "Recorded",
+    "not_recorded": "Not recorded",
+    "view": "View"
+  },
+
   "notifications": {
     "title": "Notifications",
     "bell_tooltip": "Notifications",
@@ -241,6 +269,7 @@
   "pdf": {
     "download": "Download PDF",
     "downloading": "Downloading…",
+    "available_after_recording": "Available after recording",
     "error_forbidden": "You do not have permission to download this PDF.",
     "error_not_found": "PDF not available yet.",
     "error_generic": "PDF download failed. Please try again."

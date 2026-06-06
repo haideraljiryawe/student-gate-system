@@ -172,5 +172,33 @@ def test_pdf_rbac_owner_acted_approver_and_registrar_allowed_unrelated_student_f
 
     assert_pdf_response(owner_response)
     assert_pdf_response(approver_response)
-    assert_pdf_response(registrar_response)
+    assert registrar_response.status_code == 409
+    assert "recorded" in registrar_response.json()["detail"]
     assert unrelated_response.status_code == 403
+
+
+def test_registrar_pdf_fetch_rejected_until_recorded_then_succeeds(client: TestClient) -> None:
+    student = login(client, "student@aum.local")
+    advisor = login(client, "advisor@aum.local")
+    registrar = login(client, "registrar@aum.local")
+    request_id = create_request(client, student, add_drop_payload())
+    approve(client, advisor, request_id)
+
+    before_recorded = client.get(f"/requests/{request_id}/pdf", headers=auth(registrar))
+    enter = client.patch(
+        f"/requests/{request_id}/record/enter",
+        json={"entered_by_name": "Registrar User", "signature": "entered-signature"},
+        headers=auth(registrar),
+    )
+    confirm = client.patch(
+        f"/requests/{request_id}/record/confirm",
+        json={"confirmed_by_name": "Registrar User", "signature": "confirmed-signature"},
+        headers=auth(registrar),
+    )
+    after_recorded = client.get(f"/requests/{request_id}/pdf", headers=auth(registrar))
+
+    assert before_recorded.status_code == 409
+    assert "PDF available only after the request is recorded" in before_recorded.json()["detail"]
+    assert enter.status_code == 200
+    assert confirm.status_code == 200
+    assert_pdf_response(after_recorded)

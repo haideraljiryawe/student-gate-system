@@ -6,6 +6,7 @@ import { extractApiError } from '../../lib/errors'
 import RequestStatusBadge from '../../components/RequestStatusBadge'
 import ApprovalStepper from '../../components/ApprovalStepper'
 import DownloadPdfButton from '../../components/DownloadPdfButton'
+import RequestStudentPanel from '../../components/RequestStudentPanel'
 import type { RequestDetailOut } from '../../types/request'
 
 const inp =
@@ -97,6 +98,9 @@ export default function AdvisorReviewPage() {
         </div>
         <p className="mt-1 text-sm text-gray-500 capitalize">{req.semester} {req.academic_year}</p>
       </div>
+
+      {/* Student information */}
+      <RequestStudentPanel student={req.student} />
 
       {/* Submitted details */}
       <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
