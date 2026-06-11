@@ -1,8 +1,11 @@
 from datetime import UTC, datetime
 from decimal import Decimal
+from pathlib import Path
+import re
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
@@ -38,12 +41,12 @@ from app.schemas.requests import (
     RequestSummaryOut,
 )
 from app.services.request_rules import (
+    ensure_course_in_catalog,
     ensure_dean_for_faculty,
     validate_add_drop,
     validate_change_major_limit,
     validate_change_major_routing,
     validate_incomplete_deadline,
-    resolve_course_dean_faculty,
 )
 from app.services.notifications import (
     notify_decision,
@@ -55,6 +58,20 @@ from app.services.pdf_forms import generate_request_pdf
 from app.services.request_status import mark_approval, next_pending_approval, recompute_request_status
 
 router = APIRouter(prefix="/requests", tags=["requests"])
+UPLOAD_ROOT = Path("uploads")
+
+
+def safe_filename(filename: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", filename).strip("._")
+    return cleaned or "attachment"
+
+
+def attachment_file_path(request_id: int, attachment_id: int, filename: str) -> Path:
+    return UPLOAD_ROOT / f"request_{request_id}" / f"{attachment_id}_{safe_filename(filename)}"
+
+
+def attachment_view_path(request_id: int, attachment_id: int) -> str:
+    return f"/requests/{request_id}/attachments/{attachment_id}/view"
 
 
 def load_request(db: Session, request_id: int) -> FormRequest:
@@ -118,7 +135,8 @@ def ensure_queue_visible(request: FormRequest, user: User) -> None:
         if role_can_see_pending_step(request, user):
             return
     if user.role == UserRole.INSTRUCTOR and request.incomplete_grade_detail is not None:
-        if request.status in {RequestStatus.SUBMITTED, RequestStatus.UNDER_REVIEW}:
+        detail = request.incomplete_grade_detail
+        if request.status in {RequestStatus.SUBMITTED, RequestStatus.UNDER_REVIEW} and not detail.instructor_marks_entered:
             return
     if user.role == UserRole.REGISTRAR and request.status == RequestStatus.APPROVED:
         return
@@ -254,14 +272,15 @@ def create_approval_route(db: Session, request: FormRequest, payload: RequestCre
         return
 
     if isinstance(payload, IncompleteGradeRequestCreate):
-        faculty = resolve_course_dean_faculty(db, payload.course_no)
+        faculty = request.student.faculty
+        ensure_dean_for_faculty(db, faculty)
         add_approval(
             db,
             request_id=request.id,
             approver_role=UserRole.DEAN,
             approver_name=f"{faculty} Dean",
             sequence_order=1,
-            step_key="course_dean",
+            step_key="student_faculty_dean",
             faculty=faculty,
         )
 
@@ -280,7 +299,8 @@ def create_request(
         validate_change_major_routing(db, payload)
     elif isinstance(payload, IncompleteGradeRequestCreate):
         validate_incomplete_deadline(payload)
-        resolve_course_dean_faculty(db, payload.course_no)
+        ensure_course_in_catalog(db, payload.course_no)
+        ensure_dean_for_faculty(db, current_user.student.faculty)
 
     request = FormRequest(
         student_id=current_user.student.id,
@@ -411,6 +431,69 @@ def get_request_detail(
     return to_detail(request)
 
 
+@router.post("/{request_id}/attachments", response_model=RequestDetailOut)
+async def upload_request_attachments(
+    request_id: int,
+    current_user: Annotated[User, Depends(require_role(UserRole.STUDENT))],
+    db: Annotated[Session, Depends(get_db)],
+    files: Annotated[list[UploadFile], File(...)],
+) -> RequestDetailOut:
+    request = load_request(db, request_id)
+    if request.student.user_id != current_user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You can only upload attachments to your own request")
+
+    for file in files:
+        original_filename = file.filename or "attachment"
+        attachment = Attachment(
+            request_id=request.id,
+            filename=original_filename,
+            path="",
+            content_type=file.content_type or "application/octet-stream",
+            size=0,
+        )
+        db.add(attachment)
+        db.flush()
+
+        target = attachment_file_path(request.id, attachment.id, original_filename)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        size = 0
+        with target.open("wb") as output:
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                output.write(chunk)
+
+        attachment.path = attachment_view_path(request.id, attachment.id)
+        attachment.size = size
+
+    db.commit()
+    return to_detail(load_request(db, request_id))
+
+
+@router.get("/{request_id}/attachments/{attachment_id}/view")
+def view_request_attachment(
+    request_id: int,
+    attachment_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> FileResponse:
+    request = load_request(db, request_id)
+    ensure_detail_visible(request, current_user)
+    attachment = next((item for item in request.attachments if item.id == attachment_id), None)
+    if attachment is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Attachment not found")
+
+    path = attachment_file_path(request.id, attachment.id, attachment.filename)
+    if not path.exists():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Attachment file was not uploaded")
+
+    return FileResponse(
+        path,
+        media_type=attachment.content_type,
+        filename=attachment.filename,
+        content_disposition_type="inline",
+    )
+
+
 @router.get("/{request_id}/pdf")
 def download_request_pdf(
     request_id: int,
@@ -489,6 +572,7 @@ def enter_instructor_marks(
     detail.project = payload.project
     detail.instructor_marks_entered = True
     detail.instructor_marks_entered_at = datetime.now(UTC)
+    request.status = RequestStatus.UNDER_REVIEW
     add_audit(db, request, current_user, "instructor_marks_entered")
     notify_marks_entered(db, request)
     db.commit()

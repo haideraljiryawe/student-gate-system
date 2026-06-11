@@ -6,6 +6,7 @@ import { extractApiError } from '../../lib/errors'
 import RequestStatusBadge from '../../components/RequestStatusBadge'
 import ApprovalStepper from '../../components/ApprovalStepper'
 import RequestStudentPanel from '../../components/RequestStudentPanel'
+import RequestAttachmentsPanel from '../../components/RequestAttachmentsPanel'
 import type { RequestDetailOut } from '../../types/request'
 
 const inp =
@@ -130,6 +131,9 @@ export default function MarkEntryPage() {
             ))}
         </dl>
       </section>
+
+      {/* Attachments */}
+      <RequestAttachmentsPanel attachments={req.attachments ?? []} />
 
       {/* Approval timeline */}
       {req.approvals?.length > 0 && (

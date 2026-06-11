@@ -26,6 +26,16 @@ export const requestsApi = {
   create: (payload: CreateRequestPayload): Promise<CreatedRequestOut> =>
     apiClient.post<CreatedRequestOut>('/requests', payload).then((r) => r.data),
 
+  uploadAttachments: (id: number, files: File[]): Promise<RequestDetailOut> => {
+    const body = new FormData()
+    files.forEach((file) => body.append('files', file))
+    return apiClient
+      .post<RequestDetailOut>(`/requests/${id}/attachments`, body, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      .then((r) => r.data)
+  },
+
   decide: (id: number, body: DecisionIn): Promise<RequestSummaryOut> =>
     apiClient.patch<RequestSummaryOut>(`/requests/${id}/decision`, body).then((r) => r.data),
 

@@ -23,7 +23,7 @@ export default function LoginPage() {
 
   // Already authenticated → skip login, jump straight to dashboard
   if (!isLoading && user) {
-    return <Navigate to={`/${user.role}`} replace />
+    return <Navigate to={user.role === 'student' ? '/student/new' : `/${user.role}`} replace />
   }
 
   // Session restore in progress

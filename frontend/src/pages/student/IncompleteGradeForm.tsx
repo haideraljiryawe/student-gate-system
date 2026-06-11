@@ -5,7 +5,7 @@ import { requestsApi } from '../../lib/requests'
 import { extractApiError } from '../../lib/errors'
 import CourseAutocomplete from '../../components/CourseAutocomplete'
 import StudentInfoCard from '../../components/StudentInfoCard'
-import type { AttachmentIn, Semester } from '../../types/request'
+import type { Semester } from '../../types/request'
 import type { CourseOut } from '../../types/course'
 
 const inp =
@@ -25,7 +25,7 @@ export default function IncompleteGradeForm() {
   const [section, setSection] = useState('')
   const [reason, setReason] = useState('')
   const [studentSignature, setStudentSignature] = useState('')
-  const [attachments, setAttachments] = useState<AttachmentIn[]>([])
+  const [attachmentFiles, setAttachmentFiles] = useState<File[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -52,14 +52,7 @@ export default function IncompleteGradeForm() {
 
   function handleFiles(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? [])
-    setAttachments(
-      files.map((f) => ({
-        filename: f.name,
-        path: f.name,
-        content_type: f.type || 'application/octet-stream',
-        size: f.size,
-      })),
-    )
+    setAttachmentFiles(files)
   }
 
   function validate(): boolean {
@@ -88,8 +81,10 @@ export default function IncompleteGradeForm() {
         section: section.trim() || null,
         reason: reason.trim(),
         student_signature: studentSignature.trim(),
-        attachments: attachments.length > 0 ? attachments : undefined,
       })
+      if (attachmentFiles.length > 0) {
+        await requestsApi.uploadAttachments(result.id, attachmentFiles)
+      }
       navigate(`/student/requests/${result.id}`)
     } catch (err) {
       setError(extractApiError(err))
@@ -211,9 +206,9 @@ export default function IncompleteGradeForm() {
                 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold
                 file:text-indigo-700 hover:file:bg-indigo-100 disabled:opacity-50"
               onChange={handleFiles} disabled={submitting} />
-            {attachments.length > 0 && (
+            {attachmentFiles.length > 0 && (
               <p className="mt-1 text-xs text-gray-500">
-                {t('forms.files_selected', { count: attachments.length })}
+                {t('forms.files_selected', { count: attachmentFiles.length })}
               </p>
             )}
           </div>

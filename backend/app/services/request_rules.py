@@ -66,12 +66,11 @@ def validate_change_major_routing(db: Session, payload: ChangeMajorRequestCreate
     ensure_dean_for_faculty(db, payload.to_faculty.value)
 
 
-def resolve_course_dean_faculty(db: Session, course_no: str) -> str:
+def ensure_course_in_catalog(db: Session, course_no: str) -> Course:
     course = db.scalar(select(Course).where(func.lower(Course.course_no) == course_no.lower()))
     if course is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Course '{course_no}' was not found in the catalog")
-    ensure_dean_for_faculty(db, course.faculty)
-    return course.faculty
+    return course
 
 
 def validate_incomplete_deadline(payload: IncompleteGradeRequestCreate) -> None:

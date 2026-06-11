@@ -119,6 +119,7 @@ class CourseEntryOut(BaseModel):
 
 
 class AttachmentOut(BaseModel):
+    id: int
     filename: str
     path: str
     content_type: str

@@ -24,6 +24,7 @@ export interface AttachmentIn {
 }
 
 export interface AttachmentOut {
+  id: number
   filename: string
   path: string
   content_type: string

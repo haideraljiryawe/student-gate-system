@@ -36,6 +36,7 @@ import CourseGuidePage from './pages/CourseGuidePage'
 import type { Role } from './types/user'
 
 function dashboardPath(role: Role) {
+  if (role === 'student') return '/student/new'
   return `/${role}`
 }
 

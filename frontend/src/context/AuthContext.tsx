@@ -15,6 +15,7 @@ import type { Role, UserProfile } from '../types/user'
 const SESSION_KEY = 'sgs_token'
 
 function dashboardPath(role: Role) {
+  if (role === 'student') return '/student/new'
   return `/${role}`
 }
 

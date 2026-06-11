@@ -356,17 +356,53 @@ def test_incomplete_grade_dean_blocked_until_instructor_marks_then_approves_with
     assert blocked.status_code == 400
     assert "Instructor marks" in blocked.json()["detail"]
     assert marks.status_code == 200
+    assert marks.json()["status"] == "under_review"
     assert marks.json()["details"]["instructor_marks_entered"] is True
+    instructor_queue = client.get("/requests", headers=auth(instructor_token)).json()
+    assert all(item["id"] != request_id for item in instructor_queue)
     assert approved["status"] == "approved"
 
 
-def test_incomplete_grade_course_without_matching_dean_returns_400(client: TestClient) -> None:
-    token = login(client, "student@aum.local")
+def test_incomplete_grade_routes_to_student_faculty_dean_with_attachments(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    it_dean_token = login(client, "ITdean@aum.local")
+    eng_dean_token = login(client, "ENGdean@aum.local")
+    request_id = create_request(client, student_token, incomplete_payload(course_no="140101"))
 
-    response = client.post("/requests", json=incomplete_payload(course_no="240101"), headers=auth(token))
+    it_dean_response = client.get(f"/requests/{request_id}", headers=auth(it_dean_token))
+    eng_dean_response = client.get(f"/requests/{request_id}", headers=auth(eng_dean_token))
 
-    assert response.status_code == 400
-    assert "No dean found for faculty 'Other'" in response.json()["detail"]
+    assert it_dean_response.status_code == 200
+    body = it_dean_response.json()
+    assert body["student"]["faculty"] == "IT"
+    assert body["approvals"][0]["faculty"] == "IT"
+    assert body["approvals"][0]["step_key"] == "student_faculty_dean"
+    assert body["attachments"][0]["filename"] == "medical.pdf"
+    assert eng_dean_response.status_code == 403
+
+
+def test_uploaded_incomplete_grade_attachment_can_be_viewed_by_instructor_and_student_faculty_dean(client: TestClient) -> None:
+    student_token = login(client, "student@aum.local")
+    instructor_token = login(client, "instructor@aum.local")
+    dean_token = login(client, "ITdean@aum.local")
+    payload = incomplete_payload()
+    payload["attachments"] = []
+    request_id = create_request(client, student_token, payload)
+
+    upload = client.post(
+        f"/requests/{request_id}/attachments",
+        files=[("files", ("medical.pdf", b"%PDF-1.4 test", "application/pdf"))],
+        headers=auth(student_token),
+    )
+    path = upload.json()["attachments"][0]["path"]
+    instructor_view = client.get(path, headers=auth(instructor_token))
+    dean_view = client.get(path, headers=auth(dean_token))
+
+    assert upload.status_code == 200
+    assert path == f"/requests/{request_id}/attachments/{upload.json()['attachments'][0]['id']}/view"
+    assert instructor_view.status_code == 200
+    assert instructor_view.content == b"%PDF-1.4 test"
+    assert dean_view.status_code == 200
 
 
 def test_decision_reject_sets_rejected(client: TestClient) -> None:

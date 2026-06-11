@@ -6,6 +6,7 @@ import { extractApiError } from '../../lib/errors'
 import RequestStatusBadge from '../../components/RequestStatusBadge'
 import ApprovalStepper from '../../components/ApprovalStepper'
 import DownloadPdfButton from '../../components/DownloadPdfButton'
+import RequestAttachmentsPanel from '../../components/RequestAttachmentsPanel'
 import type { RequestDetailOut } from '../../types/request'
 
 function toTitleCase(str: string) {
@@ -139,24 +140,7 @@ export default function RequestDetailPage() {
       )}
 
       {/* Attachments */}
-      <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-gray-700 mb-3">{t('requests.attachments')}</h2>
-        {!req.attachments?.length ? (
-          <p className="text-sm text-gray-400">{t('requests.no_attachments')}</p>
-        ) : (
-          <ul className="space-y-1">
-            {req.attachments.map((a, i) => (
-              <li key={i} className="text-sm text-gray-700 flex items-center gap-2">
-                <svg className="h-4 w-4 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 002.112 2.13" />
-                </svg>
-                <span>{a.filename}</span>
-                <span className="text-gray-400 text-xs">({Math.round(a.size / 1024)} KB)</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <RequestAttachmentsPanel attachments={req.attachments ?? []} />
 
       {/* Approval timeline stepper */}
       <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">

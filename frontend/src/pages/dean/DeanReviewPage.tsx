@@ -7,6 +7,7 @@ import RequestStatusBadge from '../../components/RequestStatusBadge'
 import ApprovalStepper from '../../components/ApprovalStepper'
 import DownloadPdfButton from '../../components/DownloadPdfButton'
 import RequestStudentPanel from '../../components/RequestStudentPanel'
+import RequestAttachmentsPanel from '../../components/RequestAttachmentsPanel'
 import type { RequestDetailOut } from '../../types/request'
 
 const inp =
@@ -137,6 +138,9 @@ export default function DeanReviewPage() {
           ))}
         </dl>
       </section>
+
+      {/* Attachments */}
+      {isIncompleteGrade && <RequestAttachmentsPanel attachments={req.attachments ?? []} />}
 
       {/* Marks banner for incomplete grade */}
       {isIncompleteGrade && (
